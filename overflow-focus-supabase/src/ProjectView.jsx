@@ -7,7 +7,7 @@ const STATUSES = [
   ["focus", "Right now", Play], ["thoughts", "Live", CircleDot], ["setaside", "Later", Clock], ["log", "Done", Check],
 ];
 
-export default function ProjectView({ user, items, loaded, busy, focus, renderCopy, renderTag, renderEdit, onAdd, onFocus, onLater, onBringBack, onFinish, onComplete, onRemove, onPrepareImage }) {
+export default function ProjectView({ user, hidden = false, items, loaded, busy, focus, renderCopy, renderTag, renderEdit, onAdd, onFocus, onLater, onBringBack, onFinish, onComplete, onRemove, onPrepareImage }) {
   const { profiles, status, saving, saveProfile } = useProjectProfiles(user);
   const [selected, setSelected] = useState(null);
   const [draft, setDraft] = useState("");
@@ -24,7 +24,7 @@ export default function ProjectView({ user, items, loaded, busy, focus, renderCo
   }
 
   return (
-    <main className="projects-workspace" aria-label="Projects">
+    <main className="projects-workspace" aria-label="Projects" hidden={hidden}>
       <nav className="projects-navigation" aria-label="Projects list">
         <h2>Projects</h2>
         {tags.map(tag => {

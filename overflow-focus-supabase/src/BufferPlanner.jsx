@@ -712,6 +712,7 @@ function getInitialPomodoroState(userId) {
 }
 
 export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest, onNavigateHome }) {
+  const [taskSearchQuery, setTaskSearchQuery] = useState("");
   const [plannerView, setPlannerView] = useState(() => {
     try { return localStorage.getItem("planner-view") === "projects" ? "projects" : "columns"; }
     catch { return "columns"; }
@@ -3573,10 +3574,11 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
         </button>
       </div>
       <TaskSearch key={`task-search-${user.id}`} items={[...thoughts, ...setAside]} loaded={loaded} busy={busy} focus={focus}
+        query={taskSearchQuery} onQueryChange={setTaskSearchQuery}
         onFocus={promote} onLater={moveToSetAside} onBringBack={bringBack} onComplete={completeItem} />
       {plannerView === "projects" && (
         <ProjectView
-          key={user.id} user={user} items={allVisibleItems} loaded={loaded} busy={busy} focus={focus}
+          key={user.id} user={user} hidden={Boolean(taskSearchQuery.trim())} items={allVisibleItems} loaded={loaded} busy={busy} focus={focus}
           onPrepareImage={resizeItemImage}
           renderCopy={renderEditableItemCopy} renderTag={renderProjectTagControl} renderEdit={renderItemEditButton}
           onAdd={addLiveThought} onFocus={promote} onLater={moveToSetAside}

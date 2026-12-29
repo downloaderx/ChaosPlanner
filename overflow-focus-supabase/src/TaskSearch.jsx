@@ -1,11 +1,10 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { ArrowLeft, ArrowRight, Check, CircleDot, Clock, Play, Search, X } from "lucide-react";
 
 const fold = value => String(value || "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 const GROUPS = [["thoughts", "Live", CircleDot], ["setaside", "Later", Clock]];
 
-export default function TaskSearch({ items, loaded, busy, focus, onFocus, onLater, onBringBack, onComplete }) {
-  const [query, setQuery] = useState("");
+export default function TaskSearch({ query, onQueryChange, items, loaded, busy, focus, onFocus, onLater, onBringBack, onComplete }) {
   const inputRef = useRef(null);
   const scopeId = useId();
   const words = fold(query).trim().split(/\s+/).filter(Boolean);
@@ -16,7 +15,7 @@ export default function TaskSearch({ items, loaded, busy, focus, onFocus, onLate
   }) : [];
 
   function clear() {
-    setQuery("");
+    onQueryChange("");
     inputRef.current?.focus();
   }
 
@@ -26,7 +25,7 @@ export default function TaskSearch({ items, loaded, busy, focus, onFocus, onLate
         <label className="task-search-field">
           <Search size={18} aria-hidden="true" />
           <input ref={inputRef} type="search" value={query} maxLength={200} autoComplete="off"
-            onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); clear(); } }}
+            onChange={event => onQueryChange(event.target.value)} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); clear(); } }}
             aria-label="Search all Live and Later tasks" aria-describedby={scopeId} placeholder="Search all Live + Later tasks" />
         </label>
         {query && <button type="button" className="task-search-clear" onClick={clear} aria-label="Clear task search"><X size={17} /></button>}
