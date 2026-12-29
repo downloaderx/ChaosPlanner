@@ -5,7 +5,7 @@ const STATUSES = [
   ["focus", "Right now"], ["thoughts", "Live"], ["setaside", "Later"], ["log", "Done"],
 ];
 
-export default function ProjectView({ items, loaded, busy, focus, renderCopy, renderTag, renderEdit, onAdd, onFocus, onLater, onBringBack, onFinish, onRemove }) {
+export default function ProjectView({ items, loaded, busy, focus, renderCopy, renderTag, renderEdit, onAdd, onFocus, onLater, onBringBack, onFinish, onComplete, onRemove }) {
   const [selected, setSelected] = useState(null);
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
@@ -65,6 +65,7 @@ export default function ProjectView({ items, loaded, busy, focus, renderCopy, re
                   <div className="project-task-actions">
                     {renderEdit(item)}
                     {status === "focus" ? <button type="button" onClick={onFinish} disabled={busy} title="Complete task" aria-label={`Complete ${item.text}`}><Check size={16} /></button> : status !== "log" && <button type="button" onClick={() => onFocus(item)} disabled={busy || Boolean(focus)} title="Focus on task" aria-label={`Focus on ${item.text}`}><Play size={16} /></button>}
+                    {(status === "thoughts" || status === "setaside") && <button type="button" onClick={() => onComplete(item)} disabled={busy} title="Mark as done" aria-label={`Complete ${item.text || "image note"}`}><Check size={16} /></button>}
                     {(status === "setaside" || status === "log") ? <button type="button" onClick={() => onBringBack(item)} disabled={busy} title="Move to Live" aria-label={`Move ${item.text} to Live`}><ArrowLeft size={16} /></button> : <button type="button" onClick={() => onLater(item)} disabled={busy} title="Move to Later" aria-label={`Move ${item.text} to Later`}><ArrowRight size={16} /></button>}
                     <button type="button" onClick={() => onRemove(item.id)} disabled={busy} title="Move to trash" aria-label={`Move ${item.text} to trash`}><Trash2 size={15} /></button>
                   </div>

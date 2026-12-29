@@ -2374,6 +2374,16 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     );
   }
 
+  function renderCompleteItemButton(item) {
+    return (
+      <button type="button" className="bp-thought-btn complete-item-btn"
+        onClick={() => completeItem(item)} disabled={busy}
+        title="Mark as done" aria-label={`Complete ${item.text || "image note"}`}>
+        <Check size={14} />
+      </button>
+    );
+  }
+
   function renderProjectItemList(items, emptyText, dateField = "startedAt") {
     if (!items.length) return <p className="project-modal-empty">{emptyText}</p>;
 
@@ -2535,14 +2545,14 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     });
   }
 
-  function finishFocus() {
-    if (!focus) return;
+  function completeItem(item) {
+    if (!item || item.column === "log" || busy) return;
 
     runMutation(async () => {
       if (isGuest) {
         const now = new Date().toISOString();
         const items = readGuestItems().map((localItem) =>
-          localItem.id === focus.id ? { ...localItem, column: "log", finished_at: now } : localItem
+          localItem.id === item.id ? { ...localItem, column: "log", finished_at: now } : localItem
         );
         writeGuestItems(items);
         await loadItems();
@@ -2552,12 +2562,16 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
       const { error: updateError } = await supabase
         .from("items")
         .update({ column: "log", finished_at: new Date().toISOString() })
-        .eq("id", focus.id)
+        .eq("id", item.id)
         .eq("user_id", user.id);
 
       if (updateError) throw updateError;
       await loadItems();
     });
+  }
+
+  function finishFocus() {
+    completeItem(focus);
   }
 
   function moveFocusToSetAside() {
@@ -3415,7 +3429,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
           items={allVisibleItems} loaded={loaded} busy={busy} focus={focus}
           renderCopy={renderEditableItemCopy} renderTag={renderProjectTagControl} renderEdit={renderItemEditButton}
           onAdd={addLiveThought} onFocus={promote} onLater={moveToSetAside}
-          onBringBack={bringBack} onFinish={finishFocus} onRemove={removeItem}
+          onBringBack={bringBack} onFinish={finishFocus} onComplete={completeItem} onRemove={removeItem}
         />
       )}
       <main className="bp-main" hidden={plannerView !== "columns"}>
@@ -3703,6 +3717,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                   >
                     <Play size={13} />
                   </button>
+                  {renderCompleteItemButton(item)}
                   <button
                     onClick={() => moveToSetAside(item)}
                     className="bp-thought-btn set-aside-btn"
@@ -3768,6 +3783,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                   >
                     <ArrowLeft size={12} />
                   </button>
+                  {renderCompleteItemButton(item)}
                   <button
                     onClick={() => removeItem(item.id)}
                     className="ghost-icon"

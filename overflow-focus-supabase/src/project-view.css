@@ -42,3 +42,11 @@
 @media (max-width: 360px) {
   :root[data-theme] .planner-header .title-row h1 { font-size: 21px !important; }
 }
+@media (max-width: 640px) {
+  .sticky-note:has(.complete-item-btn), .bp-aside-row:has(.complete-item-btn) {
+    grid-template-columns: repeat(5, 30px) !important;
+    justify-content: start;
+  }
+  .sticky-note:has(.complete-item-btn) > .item-copy,
+  .bp-aside-row:has(.complete-item-btn) > .item-copy { grid-column: 1 / -1; }
+}
