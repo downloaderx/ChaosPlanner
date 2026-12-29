@@ -3538,7 +3538,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
       </div>
       {plannerView === "projects" && (
         <ProjectView
-          items={allVisibleItems} loaded={loaded} busy={busy} focus={focus}
+          key={user.id} user={user} items={allVisibleItems} loaded={loaded} busy={busy} focus={focus}
+          onPrepareImage={resizeItemImage}
           renderCopy={renderEditableItemCopy} renderTag={renderProjectTagControl} renderEdit={renderItemEditButton}
           onAdd={addLiveThought} onFocus={promote} onLater={moveToSetAside}
           onBringBack={bringBack} onFinish={finishFocus} onComplete={completeItem} onRemove={removeItem}

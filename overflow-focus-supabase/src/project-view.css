@@ -12,6 +12,35 @@
 .trash-empty-all-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border: 1px solid var(--danger); border-radius: 6px; padding: 0 10px; background: var(--surface); color: var(--danger); font: inherit; cursor: pointer; }
 .trash-empty-all-btn:disabled { opacity: .4; cursor: not-allowed; }
 .trash-empty-all-btn:focus-visible { outline: 2px solid var(--danger); outline-offset: 3px; }
+.project-profile { padding: 0 0 18px; margin: 0 0 20px; border-bottom: 1px solid var(--border); min-width: 0; }
+.project-profile-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.project-profile h3 { margin: 0; font-size: 13px; letter-spacing: 0; }
+.project-profile h4 { margin: 14px 0 4px; font-size: 11px; color: var(--text-soft); letter-spacing: 0; }
+.project-profile .profile-edit, .project-profile-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.project-profile .profile-edit:has(svg:only-child) { width: 34px; padding: 0; }
+.project-profile-content { min-width: 0; }
+.project-profile-content.has-image { display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: start; gap: 18px; }
+.project-profile-content p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
+.project-keywords { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
+.project-keywords li { max-width: 100%; padding: 3px 7px; border: 1px solid var(--chip-border); border-radius: 4px; background: var(--chip-bg); color: var(--text); overflow-wrap: anywhere; font-size: 11px; }
+.project-profile blockquote { margin: 14px 0 0; padding: 4px 0 4px 12px; border-left: 3px solid var(--accent); color: var(--text-soft); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.project-motivation-image { display: block; width: 100%; max-height: 220px; object-fit: contain; border-radius: 6px; }
+.project-profile-form { display: grid; gap: 12px; }
+.project-profile-form label { display: grid; gap: 5px; font-size: 12px; color: var(--text-soft); }
+.project-profile-form input:not([type="file"]), .project-profile-form textarea { width: 100%; min-width: 0; padding: 9px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+.project-profile-form textarea { resize: vertical; min-height: 64px; }
+.project-profile-form input[type="file"][hidden] { display: none; }
+.project-profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.project-profile-actions button[type="submit"] { background: var(--accent); color: var(--accent-contrast); }
+.project-profile-image-edit { display: grid; gap: 8px; }
+.project-profile-image-edit img { max-width: 100%; width: 180px; height: 120px; object-fit: contain; border-radius: 4px; }
+.project-profile .project-profile-storage { font-size: 11px; line-height: 1.4; color: var(--text-soft); margin: 10px 0 0; overflow-wrap: anywhere; }
+.project-profile .project-profile-error { color: var(--danger); font-size: 12px; margin: 0; }
+@media (max-width: 640px) {
+  .project-profile-content.has-image { grid-template-columns: minmax(0, 1fr); }
+  .project-motivation-image { max-height: 180px; }
+  .project-profile-form input:not([type="file"]), .project-profile-form textarea { font-size: 16px; }
+}
 .planner-view-toolbar { position: relative; z-index: 2; display: flex; width: min(1200px, calc(100% - 32px)); margin: 0 auto 16px; gap: 4px; }
 .planner-view-toolbar button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .planner-view-toolbar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-contrast); }

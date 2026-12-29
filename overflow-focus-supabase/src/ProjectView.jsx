@@ -1,16 +1,19 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Check, FolderOpen, Play, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import ProjectProfile from "./ProjectProfile.jsx";
+import { useProjectProfiles } from "./useProjectProfiles";
 
 const STATUSES = [
   ["focus", "Right now"], ["thoughts", "Live"], ["setaside", "Later"], ["log", "Done"],
 ];
 
-export default function ProjectView({ items, loaded, busy, focus, renderCopy, renderTag, renderEdit, onAdd, onFocus, onLater, onBringBack, onFinish, onComplete, onRemove }) {
+export default function ProjectView({ user, items, loaded, busy, focus, renderCopy, renderTag, renderEdit, onAdd, onFocus, onLater, onBringBack, onFinish, onComplete, onRemove, onPrepareImage }) {
+  const { profiles, status, saving, saveProfile } = useProjectProfiles(user);
   const [selected, setSelected] = useState(null);
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
   const [draftProject, setDraftProject] = useState("");
-  const tags = [...new Set(items.map(item => item.projectTag || ""))].sort((a, b) => a.localeCompare(b));
+  const tags = [...new Set([...items.map(item => item.projectTag || ""), ...Object.keys(profiles)])].sort((a, b) => a.localeCompare(b));
   if (!tags.includes("")) tags.push("");
   const activeTag = selected !== null && tags.includes(selected) ? selected : tags.find(Boolean) || "";
   const projectItems = items.filter(item => (item.projectTag || "") === activeTag);
@@ -41,6 +44,7 @@ export default function ProjectView({ items, loaded, busy, focus, renderCopy, re
           <div><h2>{activeTag ? `#${activeTag}` : "No project"}</h2><p>{done} / {projectItems.length} done</p></div>
           <label className="project-search"><Search size={16} aria-hidden="true" /><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tasks" aria-label="Search project tasks" /></label>
         </header>
+        {activeTag && <ProjectProfile key={activeTag} tag={activeTag} profile={profiles[activeTag]} status={status} saving={saving} onSave={saveProfile} onPrepareImage={onPrepareImage} />}
         <form className="project-add-task" onSubmit={event => {
           event.preventDefault();
           const text = draft.trim();

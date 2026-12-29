@@ -68,6 +68,14 @@ Apply the relevant scripts to your existing schema; do not treat these SQL files
 Guest notes stay in browser localStorage until the user chooses to import them after signing in.
 Theme, timer, and other local preferences also use browser storage and are not backed up by Git.
 
+Project descriptions, keywords, motivation, quotes, and uploaded images use `public.project_profiles`.
+Run `database/add-project-profiles.sql` once in the existing Supabase SQL editor to enable account sync.
+This migration creates a new table with per-user row-level security; it does not change task records.
+Until the table exists, profiles are retained in this browser and the UI explicitly reports local-only storage.
+Pending local changes retry syncing when the Projects view regains focus, comes online, or refreshes in the background.
+Guest profiles remain browser-local and separate from account profiles. The guest-task import does not import profile metadata.
+Uploads accept JPEG, PNG, or WebP up to 10 MB and are resized to at most 640 pixels before storage.
+
 ## 4. Email confirmation note
 
 If sign-up says to check email, confirm the account from the email Supabase sends.
