@@ -33,6 +33,7 @@ import { supabase } from "./supabaseClient";
 import { ThemeSwitcher } from "./theme.jsx";
 import ProjectView from "./ProjectView.jsx";
 import TaskSearch from "./TaskSearch.jsx";
+import WeeklyGoalChart from "./WeeklyGoalChart.jsx";
 import { useCustomAudio } from "./useCustomAudio.js";
 import "./project-view.css";
 
@@ -4241,6 +4242,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
                 ))
               )}
             </div>
+
+            <WeeklyGoalChart items={log} goal={dailyGoal} loaded={loaded} />
 
             <div className="project-stats" aria-label="Project tag summary">
               <div className="project-stats-title-row">
