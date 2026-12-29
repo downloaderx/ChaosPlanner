@@ -16,6 +16,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState("sign-in");
+  const [showHome, setShowHome] = useState(false);
   const [guestMode, setGuestMode] = useState(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem(GUEST_MODE_STORAGE_KEY) === "true";
@@ -86,24 +87,33 @@ export default function App() {
   }
 
   function startGuestMode() {
+    setShowHome(false);
     setAuthInitialMode("sign-in");
     setGuestMode(true);
     localStorage.setItem(GUEST_MODE_STORAGE_KEY, "true");
   }
 
   function exitGuestMode(nextAuthMode = "sign-in") {
+    setShowHome(false);
     setAuthInitialMode(nextAuthMode);
     setGuestMode(false);
     localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
   }
 
-  if (guestMode && !session?.user) {
-    return <BufferPlanner user={GUEST_USER} theme={theme} onThemeChange={setTheme} onExitGuest={exitGuestMode} />;
-  }
-
-  if (!session?.user) {
+  if (!guestMode && !session?.user) {
     return <Auth initialMode={authInitialMode} theme={theme} onThemeChange={setTheme} onContinueAsGuest={startGuestMode} />;
   }
 
-  return <BufferPlanner user={session.user} theme={theme} onThemeChange={setTheme} />;
+  return (
+    <>
+      {showHome && (
+        <Auth theme={theme} onThemeChange={setTheme} onContinueAsGuest={startGuestMode}
+          onOpenPlanner={() => setShowHome(false)} />
+      )}
+      <div hidden={showHome}>
+        <BufferPlanner user={session?.user || GUEST_USER} theme={theme} onThemeChange={setTheme}
+          onExitGuest={exitGuestMode} onNavigateHome={() => setShowHome(true)} />
+      </div>
+    </>
+  );
 }

@@ -33,6 +33,7 @@ export default function Auth({
   theme,
   onThemeChange,
   onContinueAsGuest,
+  onOpenPlanner,
 }) {
   const [mode, setMode] = useState(recoveryMode ? "update-password" : initialMode);
   const [email, setEmail] = useState("");
@@ -355,9 +356,9 @@ export default function Auth({
                   <Sparkles size={19} aria-hidden="true" />
                   <strong>No account needed for trying.</strong>
                   <p>Open guest mode, drop a few thoughts, and see if the one-task flow calms the noise.</p>
-                  <button type="button" onClick={onContinueAsGuest}>
+                  <button type="button" onClick={onOpenPlanner || onContinueAsGuest}>
                     <Play size={15} aria-hidden="true" />
-                    Try in guest mode
+                    {onOpenPlanner ? "Open planner" : "Try in guest mode"}
                   </button>
                 </div>
               )}
@@ -453,6 +454,12 @@ export default function Auth({
         <section className="auth-card">
           <h2>{getTitle()}</h2>
 
+          {onOpenPlanner ? (
+            <button type="button" className="guest-primary" onClick={onOpenPlanner}>
+              <Play size={16} aria-hidden="true" /> Open planner
+            </button>
+          ) : (
+          <>
           <p className="auth-subtitle">{getSubtitle()}</p>
 
           <form onSubmit={handleSubmit} className="auth-form">
@@ -557,6 +564,8 @@ export default function Auth({
                 <p>Guest notes stay in this browser. You can import them later only if you choose to.</p>
               </div>
             </>
+          )}
+          </>
           )}
         </section>
       </section>

@@ -708,7 +708,7 @@ function getInitialPomodoroState(userId) {
   }
 }
 
-export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest }) {
+export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest, onNavigateHome }) {
   const [plannerView, setPlannerView] = useState(() => {
     try { return localStorage.getItem("planner-view") === "projects" ? "projects" : "columns"; }
     catch { return "columns"; }
@@ -2549,25 +2549,64 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     if (!item || item.column === "log" || busy) return;
 
     runMutation(async () => {
+      const completedAt = new Date().toISOString();
+      const offerUndo = () => showUndoToast("Task marked as done.", () => restoreCompletedItem(item, completedAt));
       if (isGuest) {
-        const now = new Date().toISOString();
         const items = readGuestItems().map((localItem) =>
-          localItem.id === item.id ? { ...localItem, column: "log", finished_at: now } : localItem
+          localItem.id === item.id ? { ...localItem, column: "log", finished_at: completedAt } : localItem
         );
         writeGuestItems(items);
         await loadItems();
+        offerUndo();
         return;
       }
 
       const { error: updateError } = await supabase
         .from("items")
-        .update({ column: "log", finished_at: new Date().toISOString() })
+        .update({ column: "log", finished_at: completedAt })
         .eq("id", item.id)
         .eq("user_id", user.id);
 
       if (updateError) throw updateError;
       await loadItems();
+      offerUndo();
     });
+  }
+
+  async function restoreCompletedItem(item, completedAt) {
+    let restoredColumn = item.column;
+    const changedMessage = "This task has changed since completion. Refresh before restoring it.";
+    if (isGuest) {
+      const items = readGuestItems();
+      const current = items.find(row => row.id === item.id);
+      if (!current || current.deleted_at || current.column !== "log" || current.finished_at !== completedAt) {
+        throw new Error(changedMessage);
+      }
+      if (restoredColumn === "focus" && items.some(row => row.column === "focus" && !row.deleted_at && row.id !== item.id)) {
+        restoredColumn = "thoughts";
+      }
+      writeGuestItems(items.map(row => row.id === item.id
+        ? { ...row, column: restoredColumn, started_at: item.startedAt, finished_at: item.finishedAt || null }
+        : row));
+    } else {
+      if (restoredColumn === "focus") {
+        let query = supabase.from("items").select("id").eq("user_id", user.id).eq("column", "focus").neq("id", item.id).limit(1);
+        if (trashAvailable) query = query.is("deleted_at", null);
+        const { data, error: focusError } = await query;
+        if (focusError) throw focusError;
+        if (data?.length) restoredColumn = "thoughts";
+      }
+      let restore = supabase.from("items")
+        .update({ column: restoredColumn, started_at: item.startedAt, finished_at: item.finishedAt || null })
+        .eq("id", item.id).eq("user_id", user.id).eq("column", "log").eq("finished_at", completedAt);
+      if (trashAvailable) restore = restore.is("deleted_at", null);
+      const { data, error: restoreError } = await restore.select("id");
+      if (restoreError) throw restoreError;
+      if (!data?.length) throw new Error(changedMessage);
+    }
+    if (restoredColumn !== item.column) {
+      setAccountMessage("Task restored to Live because another task is already in Focus.");
+    }
   }
 
   function finishFocus() {
@@ -2947,8 +2986,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
             <div className="header-copy">
               
   <div className="title-row">
-    <span className="desktop-title-logo brand-mark" aria-hidden="true" />
-    <h1>The One Thing</h1>
+    <button type="button" className="desktop-title-logo brand-mark planner-home-logo" onClick={onNavigateHome} title="Home" aria-label="Home" />
+    <h1><button type="button" className="planner-home-title" onClick={onNavigateHome} title="Home">The One Thing</button></h1>
     <div className="title-actions">
       <button
         type="button"
@@ -3163,7 +3202,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   )}
   <p>An anti-chaos planner for noisy minds.</p>
   <div className="header-controls">
-    <span className="mobile-theme-logo brand-mark" aria-hidden="true" />
+    <button type="button" className="mobile-theme-logo brand-mark planner-home-logo" onClick={onNavigateHome} title="Home" aria-label="Home" />
     <ThemeSwitcher theme={theme} onChange={onThemeChange} />
   </div>
 </div>
