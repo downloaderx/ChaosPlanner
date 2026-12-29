@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, FolderOpen, Play, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleDot, Clock, FolderOpen, Play, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import ProjectProfile from "./ProjectProfile.jsx";
 import { useProjectProfiles } from "./useProjectProfiles";
 
 const STATUSES = [
-  ["focus", "Right now"], ["thoughts", "Live"], ["setaside", "Later"], ["log", "Done"],
+  ["focus", "Right now", Play], ["thoughts", "Live", CircleDot], ["setaside", "Later", Clock], ["log", "Done", Check],
 ];
 
 export default function ProjectView({ user, items, loaded, busy, focus, renderCopy, renderTag, renderEdit, onAdd, onFocus, onLater, onBringBack, onFinish, onComplete, onRemove, onPrepareImage }) {
@@ -57,12 +57,12 @@ export default function ProjectView({ user, items, loaded, busy, focus, renderCo
           <datalist id="project-view-tags">{tags.filter(Boolean).map(tag => <option key={tag} value={tag} />)}</datalist>
           <button type="submit" disabled={busy || !draft.trim()} title="Add task" aria-label="Add task"><Plus size={18} /></button>
         </form>
-        {!loaded ? <p role="status">Loading projects...</p> : visible.length === 0 ? <p className="project-view-empty">{query ? "No matching tasks." : "No tasks yet."}</p> : STATUSES.map(([status, label]) => {
+        {!loaded ? <p role="status">Loading projects...</p> : visible.length === 0 ? <p className="project-view-empty">{query ? "No matching tasks." : "No tasks yet."}</p> : STATUSES.map(([status, label, StatusIcon]) => {
           const tasks = visible.filter(item => item.column === status);
           if (!tasks.length) return null;
           return (
             <section key={status} className="project-task-section" aria-label={label}>
-              <h3>{label} <small>{tasks.length}</small></h3>
+              <h3><StatusIcon size={18} aria-hidden="true" /><span>{label}</span><small>{tasks.length}</small></h3>
               <ul>{tasks.map(item => (
                 <li key={item.id} className={status === "focus" ? "project-task-row is-focus" : "project-task-row"}>
                   <div className="project-task-copy">{renderCopy(item)}{renderTag(item)}</div>
