@@ -135,11 +135,11 @@ create table if not exists public.project_profiles (
 );
 
 alter table public.project_profiles enable row level security;
-revoke all on public.project_profiles from anon;
+revoke all on public.project_profiles from public, anon, authenticated;
 grant select, insert, update, delete on public.project_profiles to authenticated;
 
 drop policy if exists "Users manage their own project profiles" on public.project_profiles;
 create policy "Users manage their own project profiles"
 on public.project_profiles for all to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
