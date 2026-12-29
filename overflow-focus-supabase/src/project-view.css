@@ -76,8 +76,7 @@
 .project-workspace-detail { min-width: 0; }
 .project-workspace-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .project-workspace-heading p { margin: 5px 0 0; font-size: 12px; color: var(--text-soft); }
-.project-search { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
-.project-search input, .project-add-task input { min-width: 0; width: 100%; border: 1px solid var(--border); border-radius: 4px; padding: 9px; background: var(--surface); color: var(--text); font: inherit; }
+.project-add-task input { min-width: 0; width: 100%; border: 1px solid var(--border); border-radius: 4px; padding: 9px; background: var(--surface); color: var(--text); font: inherit; }
 .project-add-task { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 150px) 38px; gap: 8px; margin-bottom: 24px; }
 .project-add-task button, .project-task-actions button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); cursor: pointer; flex: 0 0 32px; }
 .project-add-task button { width: 38px; height: 38px; background: var(--accent); color: var(--accent-contrast); }
