@@ -11,7 +11,7 @@ This is the standalone React/Vite version of the original Claude artifact. It ke
 
 ## 1. Configure environment variables
 
-Create a file named `.env` in the project root:
+Create a file named `.env` in the application directory (`overflow-focus-supabase/`):
 
 ```env
 VITE_SUPABASE_URL=https://your-project.supabase.co
@@ -22,6 +22,8 @@ Use your Project URL and **publishable key** from Supabase.
 Do not use the Secret key in this frontend app.
 
 ## 2. Install and run locally
+
+Run these commands from `overflow-focus-supabase/`:
 
 ```bash
 npm install
@@ -41,6 +43,8 @@ The app expects this table:
 | column | text |
 | text | text |
 | project_tag | text, nullable |
+| image_url | text, nullable |
+| image_alt | text, nullable |
 | started_at | timestamptz, default `now()` |
 | finished_at | timestamptz, nullable |
 | deleted_at | timestamptz, nullable |
@@ -54,17 +58,24 @@ Allowed `column` values used by the app:
 
 The SQL file is in `database/schema-and-policies.sql` if you need to recreate the table.
 
-Daily goal settings sync through `public.user_settings` for signed-in users. If you already have an existing Supabase
+Daily goal and period focus settings sync through `public.user_settings` for signed-in users. If you already have an existing Supabase
 project, run `database/add-user-settings.sql` once in the Supabase SQL editor.
+
+Quotes and reminders sync through `public.quote_notes`; existing projects can add it with
+`database/add-quote-notes.sql`. Task image columns can be added with `database/add-item-images.sql`.
+Apply the relevant scripts to your existing schema; do not treat these SQL files as a backup of live user data.
+
+Guest notes stay in browser localStorage until the user chooses to import them after signing in.
+Theme, timer, and other local preferences also use browser storage and are not backed up by Git.
 
 ## 4. Email confirmation note
 
 If sign-up says to check email, confirm the account from the email Supabase sends.
 For early local testing, you can also disable email confirmation in Supabase Auth settings, then turn it back on later.
 
-## 5. Deploying to Vercel later
+## 5. Vercel configuration
 
-When importing the project to Vercel, add the same environment variables:
+Use `overflow-focus-supabase` as the Vercel Root Directory and add the same environment variables:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
