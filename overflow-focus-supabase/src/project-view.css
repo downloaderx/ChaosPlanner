@@ -1,0 +1,41 @@
+.bp-main[hidden] { display: none !important; }
+.planner-view-toolbar { position: relative; z-index: 2; display: flex; width: min(1200px, calc(100% - 32px)); margin: 0 auto 16px; gap: 4px; }
+.planner-view-toolbar button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.planner-view-toolbar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-contrast); }
+.projects-workspace { position: relative; z-index: 1; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; width: min(1200px, calc(100% - 32px)); margin: 0 auto 40px; padding: 20px; background: var(--surface); color: var(--text); min-height: 420px; }
+.projects-workspace h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; letter-spacing: 0; }
+.projects-navigation { border-right: 1px solid var(--border); padding-right: 18px; min-width: 0; }
+.projects-navigation h2 { margin-bottom: 16px; font-size: 16px; }
+.projects-navigation button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 8px; border: 0; border-radius: 4px; color: var(--text); background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.projects-navigation button[aria-current] { background: var(--chip-bg); font-weight: 700; }
+.projects-navigation button svg { flex: 0 0 15px; }
+.projects-navigation button span { overflow-wrap: anywhere; min-width: 0; }
+.projects-navigation button small { margin-left: auto; }
+.project-workspace-detail { min-width: 0; }
+.project-workspace-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.project-workspace-heading p { margin: 5px 0 0; font-size: 12px; color: var(--text-soft); }
+.project-search { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.project-search input, .project-add-task input { min-width: 0; width: 100%; border: 1px solid var(--border); border-radius: 4px; padding: 9px; background: var(--surface); color: var(--text); font: inherit; }
+.project-add-task { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 150px) 38px; gap: 8px; margin-bottom: 24px; }
+.project-add-task button, .project-task-actions button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); cursor: pointer; flex: 0 0 32px; }
+.project-add-task button { width: 38px; height: 38px; background: var(--accent); color: var(--accent-contrast); }
+.project-task-section h3 { margin: 22px 0 0; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; letter-spacing: 0; }
+.project-task-section h3 small { margin-left: 8px; color: var(--text-soft); }
+.project-task-section ul { padding: 0; margin: 0; list-style: none; }
+.project-task-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.project-task-row.is-focus { border-left: 3px solid var(--accent); padding-left: 10px; }
+.project-task-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.project-task-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; flex: 0 0 auto; }
+.projects-workspace button:disabled { opacity: .4; cursor: not-allowed; }
+.projects-workspace button:focus-visible, .planner-view-toolbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.project-view-empty { color: var(--text-soft); padding: 24px 0; }
+@media (max-width: 640px) {
+  .projects-workspace { grid-template-columns: minmax(0, 1fr); padding: 14px; gap: 18px; }
+  .projects-navigation { border-right: 0; border-bottom: 1px solid var(--border); padding: 0 0 12px; max-height: 180px; overflow: auto; }
+  .projects-navigation h2 { margin-bottom: 8px; }
+  .project-add-task { grid-template-columns: minmax(0, 1fr) 38px; }
+  .project-add-task input:first-child { grid-column: 1 / -1; }
+  .project-task-row { align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+  .project-task-copy { flex-basis: 100%; }
+  .project-task-actions { margin-left: auto; }
+}

@@ -26,9 +26,12 @@ import {
   Target,
   Quote,
   Image as ImageIcon,
+  Columns3,
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import { ThemeSwitcher } from "./theme.jsx";
+import ProjectView from "./ProjectView.jsx";
+import "./project-view.css";
 
 const ROTATIONS = [-2, 1.5, -1, 2, -1.5, 1, -2.5, 0.5];
 const ACTIVE_CAP = 6;
@@ -706,6 +709,13 @@ function getInitialPomodoroState(userId) {
 }
 
 export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest }) {
+  const [plannerView, setPlannerView] = useState(() => {
+    try { return localStorage.getItem("planner-view") === "projects" ? "projects" : "columns"; }
+    catch { return "columns"; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("planner-view", plannerView); } catch { /* Browser storage is optional. */ }
+  }, [plannerView]);
   const [thoughts, setThoughts] = useState([]);
   const [setAside, setSetAside] = useState([]);
   const [focus, setFocus] = useState(null);
@@ -3392,7 +3402,23 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
         </div>
       )}
 
-      <main className="bp-main">
+      <div className="planner-view-toolbar" role="group" aria-label="Planner view">
+        <button type="button" aria-pressed={plannerView === "columns"} onClick={() => setPlannerView("columns")}>
+          <Columns3 size={16} aria-hidden="true" /> Columns
+        </button>
+        <button type="button" aria-pressed={plannerView === "projects"} onClick={() => setPlannerView("projects")}>
+          <FolderOpen size={16} aria-hidden="true" /> Projects
+        </button>
+      </div>
+      {plannerView === "projects" && (
+        <ProjectView
+          items={allVisibleItems} loaded={loaded} busy={busy} focus={focus}
+          renderCopy={renderEditableItemCopy} renderTag={renderProjectTagControl} renderEdit={renderItemEditButton}
+          onAdd={addLiveThought} onFocus={promote} onLater={moveToSetAside}
+          onBringBack={bringBack} onFinish={finishFocus} onRemove={removeItem}
+        />
+      )}
+      <main className="bp-main" hidden={plannerView !== "columns"}>
         <section aria-label="Thought overflow" className="panel panel-white thoughts-panel">
           <div className="panel-title-row">
             <div className="panel-title-copy">
