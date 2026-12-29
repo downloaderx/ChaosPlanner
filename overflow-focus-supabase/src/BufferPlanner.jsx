@@ -754,7 +754,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   const [pomodoroMusicEnabled, setPomodoroMusicEnabled] = useState(true);
   const [pomodoroReloadNotice, setPomodoroReloadNotice] = useState(initialPomodoro.resumedAfterReload);
   const [pomodoroAudioNotice, setPomodoroAudioNotice] = useState("");
-  const customAudio = useCustomAudio(user.id);
+  const customAudio = useCustomAudio(user.id, Boolean(user.isGuest));
   const customAudioInputRef = useRef(null);
   const [pomodoroVolume, setPomodoroVolume] = useState(() => readStoredPomodoroVolume(user.id));
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -4093,7 +4093,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
                     </button>}
                   </div>
                   {customAudio.name && <span className="pomodoro-audio-filename" title={customAudio.name}>{customAudio.name}</span>}
-                  <p className="pomodoro-audio-storage">{customAudio.name ? "Saved in this browser on this device." : "Audio files up to 50 MB. Saved on this device."}</p>
+                  <p className="pomodoro-audio-storage" role="status">{customAudio.storageLabel}</p>
                   {customAudio.error && <p className="pomodoro-audio-notice" role="alert">{customAudio.error}</p>}
                 </div>
 
