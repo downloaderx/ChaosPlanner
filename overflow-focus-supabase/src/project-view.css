@@ -4,6 +4,14 @@
 .planner-home-title:focus-visible, .planner-home-logo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .log-item .item-copy { overflow-wrap: anywhere; }
 .log-item .reopen-item-btn { flex: 0 0 30px; width: 30px; height: 30px; }
+.planner-shell .trash-modal-backdrop { z-index: 20000; padding: 12px; }
+.planner-shell .trash-modal { display: flex; flex-direction: column; overflow: hidden; min-height: 0; max-height: min(680px, calc(100dvh - 24px)); }
+.trash-modal-header, .trash-toolbar, .trash-empty { flex-shrink: 0; }
+.trash-modal .trash-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.trash-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; font-size: 12px; }
+.trash-empty-all-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border: 1px solid var(--danger); border-radius: 6px; padding: 0 10px; background: var(--surface); color: var(--danger); font: inherit; cursor: pointer; }
+.trash-empty-all-btn:disabled { opacity: .4; cursor: not-allowed; }
+.trash-empty-all-btn:focus-visible { outline: 2px solid var(--danger); outline-offset: 3px; }
 .planner-view-toolbar { position: relative; z-index: 2; display: flex; width: min(1200px, calc(100% - 32px)); margin: 0 auto 16px; gap: 4px; }
 .planner-view-toolbar button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .planner-view-toolbar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-contrast); }

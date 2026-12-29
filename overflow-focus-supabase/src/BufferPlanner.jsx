@@ -791,6 +791,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   const [goalCelebrationDismissed, setGoalCelebrationDismissed] = useState(false);
   const inputRef = useRef(null);
   const periodFocusRef = useRef(null);
+  const trashDialogRef = useRef(null);
   const undoTimerRef = useRef(null);
   const pomodoroAudioRef = useRef(null);
   const pomodoroAudioContextRef = useRef(null);
@@ -1477,6 +1478,40 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [periodFocusOpen, periodFocusInfoOpen]);
+
+  useEffect(() => {
+    if (!trashOpen) return undefined;
+    const previousFocus = document.activeElement !== document.body ? document.activeElement : document.querySelector(".account-trigger");
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    trashDialogRef.current?.querySelector('button[aria-label="Close trash"]')?.focus();
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setTrashOpen(false);
+      }
+      if (event.key !== "Tab") return;
+      const buttons = Array.from(trashDialogRef.current?.querySelectorAll('button:not(:disabled)') || []);
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (!buttons.includes(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault(); last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first?.focus();
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [trashOpen]);
 
   useEffect(() => {
     if (guestSyncPromptHandled || guestSyncPromptVisible || guestSyncPromptSnoozed()) return undefined;
@@ -2673,18 +2708,35 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   }
 
   function permanentlyDeleteItem(item) {
+    if (busy) return;
     const confirmed = window.confirm(`Permanently delete "${item.text}"? This cannot be undone.`);
     if (!confirmed) return;
 
     runMutation(async () => {
       if (isGuest) {
-        writeGuestItems(readGuestItems().filter((localItem) => localItem.id !== item.id));
+        writeGuestItems(readGuestItems().filter((localItem) => localItem.id !== item.id || !localItem.deleted_at));
         await loadItems();
         return;
       }
 
-      const { error: deleteError } = await supabase.from("items").delete().eq("id", item.id).eq("user_id", user.id);
+      const { error: deleteError } = await supabase.from("items").delete()
+        .eq("id", item.id).eq("user_id", user.id).not("deleted_at", "is", null);
       if (deleteError) throw deleteError;
+      await loadItems();
+    });
+  }
+
+  function emptyTrash() {
+    if (busy || !trash.length || (!isGuest && !trashAvailable)) return;
+    if (!window.confirm("Permanently delete all tasks in Trash? This cannot be undone. Active and completed tasks outside Trash will be kept.")) return;
+    runMutation(async () => {
+      if (isGuest) {
+        writeGuestItems(readGuestItems().filter(item => !item.deleted_at));
+      } else {
+        const { error: deleteError } = await supabase.from("items").delete()
+          .eq("user_id", user.id).not("deleted_at", "is", null);
+        if (deleteError) throw deleteError;
+      }
       await loadItems();
     });
   }
@@ -3422,6 +3474,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
         <div className="trash-modal-backdrop" role="presentation" onClick={() => setTrashOpen(false)}>
           <section
             className="trash-modal"
+            ref={trashDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="trash-modal-title"
@@ -3434,6 +3487,14 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
               </div>
               <button type="button" onClick={() => setTrashOpen(false)} aria-label="Close trash">
                 <X size={15} />
+              </button>
+            </div>
+
+            <div className="trash-toolbar">
+              <span>{trash.length} {trash.length === 1 ? "item" : "items"}</span>
+              <button type="button" className="trash-empty-all-btn" onClick={emptyTrash}
+                disabled={busy || !trash.length || (!isGuest && !trashAvailable)}>
+                <Trash2 size={14} aria-hidden="true" /> Empty trash
               </button>
             </div>
 
@@ -3455,7 +3516,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
                     <button type="button" className="trash-restore-btn" onClick={() => restoreTrashItem(item)} disabled={busy}>
                       <ArchiveRestore size={13} /> Restore
                     </button>
-                    <button type="button" className="trash-delete-btn" onClick={() => permanentlyDeleteItem(item)} disabled={busy}>
+                    <button type="button" className="trash-delete-btn" onClick={() => permanentlyDeleteItem(item)} disabled={busy}
+                      title="Delete permanently" aria-label={`Permanently delete ${item.text || "image note"}`}>
                       <Trash2 size={13} />
                     </button>
                   </div>
