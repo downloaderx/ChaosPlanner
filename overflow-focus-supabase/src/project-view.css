@@ -39,3 +39,6 @@
   .project-task-copy { flex-basis: 100%; }
   .project-task-actions { margin-left: auto; }
 }
+@media (max-width: 360px) {
+  :root[data-theme] .planner-header .title-row h1 { font-size: 21px !important; }
+}
