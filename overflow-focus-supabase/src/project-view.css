@@ -2,6 +2,8 @@
 .planner-home-title { padding: 0; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; line-height: inherit; cursor: pointer; white-space: inherit; }
 .planner-home-logo { padding: 0; cursor: pointer; flex-shrink: 0; }
 .planner-home-title:focus-visible, .planner-home-logo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.log-item .item-copy { overflow-wrap: anywhere; }
+.log-item .reopen-item-btn { flex: 0 0 30px; width: 30px; height: 30px; }
 .planner-view-toolbar { position: relative; z-index: 2; display: flex; width: min(1200px, calc(100% - 32px)); margin: 0 auto 16px; gap: 4px; }
 .planner-view-toolbar button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .planner-view-toolbar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-contrast); }

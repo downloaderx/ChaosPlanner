@@ -2384,6 +2384,16 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     );
   }
 
+  function renderReopenItemButton(item) {
+    return (
+      <button type="button" className="bp-thought-btn reopen-item-btn"
+        onClick={() => bringBack(item)} disabled={busy}
+        title="Mark as not done (move to Live)" aria-label={`Reopen ${item.text || "image note"}`}>
+        <RotateCcw size={14} />
+      </button>
+    );
+  }
+
   function renderProjectItemList(items, emptyText, dateField = "startedAt") {
     if (!items.length) return <p className="project-modal-empty">{emptyText}</p>;
 
@@ -2461,6 +2471,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   }
 
   function bringBack(item) {
+    if (busy) return;
     runMutation(async () => {
       if (isGuest) {
         const now = new Date().toISOString();
@@ -2471,7 +2482,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
         );
         writeGuestItems(items);
         await loadItems();
-        unlockBreakAfterDone();
+        if (item.column !== "log") unlockBreakAfterDone();
         return;
       }
 
@@ -2483,7 +2494,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
 
       if (updateError) throw updateError;
       await loadItems();
-      unlockBreakAfterDone();
+      if (item.column !== "log") unlockBreakAfterDone();
     });
   }
 
@@ -4091,6 +4102,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
                       {item.text}
                     </div>
                     <small>{timeAgo(item.finishedAt)}</small>
+                    {renderReopenItemButton(item)}
                   </div>
                 ))
               )}
@@ -4222,6 +4234,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
                           {item.text}
                         </div>
                         <small>{timeAgo(item.finishedAt)}</small>
+                        {renderReopenItemButton(item)}
                       </div>
                     ))
                   )}
