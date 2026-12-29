@@ -3916,6 +3916,39 @@ button.project-chip.editable:focus-visible {
   line-height: 1.4;
 }
 
+.pomodoro-custom-audio {
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.pomodoro-audio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pomodoro-audio-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--focus-border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--focus-text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pomodoro-audio-upload:disabled { opacity: 0.6; cursor: wait; }
+.pomodoro-audio-upload:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.pomodoro-audio-filename { display: block; margin-top: 7px; color: var(--focus-text); font-size: 11px; overflow-wrap: anywhere; }
+.pomodoro-audio-storage { margin: 6px 0 0; color: var(--focus-soft); font-size: 10px; line-height: 1.4; }
+
 @container (max-width: 360px) {
   .pomodoro-row {
     grid-template-columns: auto auto minmax(0, 1fr) minmax(48px, auto);

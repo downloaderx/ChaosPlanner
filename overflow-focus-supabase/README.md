@@ -89,3 +89,10 @@ Use `overflow-focus-supabase` as the Vercel Root Directory and add the same envi
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
 After deploy, add your Vercel URL in Supabase Auth URL settings if needed.
+
+## Custom focus audio
+
+The timer accepts a custom audio file (up to 50 MB) through Add your own audio below the volume control.
+Playable files are validated before replacing the current track. Audio loops with the timer and follows its pause, music toggle, and volume controls.
+The file is stored in IndexedDB for this account in this browser on this device; it is not uploaded to Supabase or synced across devices. Use default music removes the saved custom file.
+Play without a selected Live task shows an explanation and leaves the timer and audio stopped.

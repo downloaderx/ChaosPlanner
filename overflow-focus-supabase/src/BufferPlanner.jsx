@@ -27,10 +27,12 @@ import {
   Quote,
   Image as ImageIcon,
   Columns3,
+  Upload,
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import { ThemeSwitcher } from "./theme.jsx";
 import ProjectView from "./ProjectView.jsx";
+import { useCustomAudio } from "./useCustomAudio.js";
 import "./project-view.css";
 
 const ROTATIONS = [-2, 1.5, -1, 2, -1.5, 1, -2.5, 0.5];
@@ -751,6 +753,9 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   const [pomodoroHelpOpen, setPomodoroHelpOpen] = useState(false);
   const [pomodoroMusicEnabled, setPomodoroMusicEnabled] = useState(true);
   const [pomodoroReloadNotice, setPomodoroReloadNotice] = useState(initialPomodoro.resumedAfterReload);
+  const [pomodoroAudioNotice, setPomodoroAudioNotice] = useState("");
+  const customAudio = useCustomAudio(user.id);
+  const customAudioInputRef = useRef(null);
   const [pomodoroVolume, setPomodoroVolume] = useState(() => readStoredPomodoroVolume(user.id));
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
@@ -1585,14 +1590,16 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   useEffect(() => {
     if (!loaded) return;
 
-    if (!focus && pomodoroMode === "focus") {
+    if (!focus) {
+      pomodoroRunningRef.current = false;
       setPomodoroRunning(false);
       stopPomodoroMusic();
     }
+    if (focus) setPomodoroAudioNotice("");
   }, [focus, loaded, pomodoroMode]);
 
   useEffect(() => {
-    if (!pomodoroRunning) return;
+    if (!pomodoroRunning || customAudio.loading) return;
 
     if (pomodoroMusicEnabled) {
       startPomodoroMusic().then((started) => {
@@ -1604,7 +1611,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     }
 
     stopPomodoroMusic();
-  }, [pomodoroMusicEnabled, pomodoroRunning]);
+  }, [pomodoroMusicEnabled, pomodoroRunning, customAudio.url, customAudio.loading]);
 
   useEffect(() => {
     if (!pomodoroRunning) stopPomodoroMusic();
@@ -1626,7 +1633,20 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     };
   }, [pomodoroMusicEnabled, pomodoroReloadNotice, pomodoroRunning]);
 
-  useEffect(() => () => stopPomodoroMusic(), []);
+  useEffect(() => () => {
+    stopPomodoroMusic();
+    if (pomodoroAudioRef.current) {
+      pomodoroAudioRef.current.removeAttribute("src");
+      pomodoroAudioRef.current.load();
+      pomodoroAudioRef.current = null;
+    }
+    pomodoroAudioSourceRef.current?.disconnect();
+    pomodoroAudioGainRef.current?.disconnect();
+    pomodoroAudioContextRef.current?.close().catch(() => {});
+    pomodoroAudioSourceRef.current = null;
+    pomodoroAudioGainRef.current = null;
+    pomodoroAudioContextRef.current = null;
+  }, []);
 
   useEffect(() => {
     try {
@@ -1939,12 +1959,12 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   }
 
   async function startPomodoroMusic(forceEnabled = false) {
-    if ((!forceEnabled && !pomodoroMusicEnabledRef.current) || typeof window === "undefined") return false;
+    if (!focus || customAudio.loading || (!forceEnabled && !pomodoroMusicEnabledRef.current) || typeof window === "undefined") return false;
 
     const startToken = (audioStartTokenRef.current += 1);
 
     if (!pomodoroAudioRef.current) {
-      const audio = new Audio(POMODORO_AUDIO_SRC);
+      const audio = new Audio();
       audio.loop = true;
       audio.volume = pomodoroVolumeRef.current;
       audio.preload = "auto";
@@ -1952,6 +1972,11 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     }
 
     const audio = pomodoroAudioRef.current;
+    const source = new URL(customAudio.url || POMODORO_AUDIO_SRC, window.location.href).href;
+    if (audio.src !== source) {
+      audio.pause();
+      audio.src = source;
+    }
     await connectPomodoroAudioOutput(audio);
 
     if (pomodoroAudioContextRef.current?.state === "suspended") {
@@ -1987,6 +2012,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     }
 
     setPomodoroReloadNotice(false);
+    setPomodoroAudioNotice("");
     return true;
   }
 
@@ -1996,6 +2022,15 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   }
 
   async function togglePomodoroRunning() {
+    if (!focus && !pomodoroRunningRef.current) {
+      setPomodoroAudioNotice("To start the timer and music, choose a Live task using its play button first.");
+      return;
+    }
+    if (customAudio.loading) {
+      setPomodoroAudioNotice("Loading your saved audio. Try again in a moment.");
+      return;
+    }
+    setPomodoroAudioNotice("");
     setPomodoroReloadNotice(false);
     const shouldRun = !pomodoroRunningRef.current;
     pomodoroRunningRef.current = shouldRun;
@@ -2003,7 +2038,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
 
     if (shouldRun) {
       const started = await startPomodoroMusic(true);
-      if (!started) setPomodoroReloadNotice(true);
+      if (!started && pomodoroMusicEnabledRef.current) setPomodoroReloadNotice(true);
     } else {
       stopPomodoroMusic();
     }
@@ -3945,7 +3980,6 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
                       type="button"
                       className="pomodoro-control primary"
                       onClick={togglePomodoroRunning}
-                      disabled={!focus}
                       aria-label={pomodoroRunning ? "Pause pomodoro" : "Start pomodoro"}
                     >
                       {pomodoroRunning ? <Pause size={14} /> : <Play size={14} />}
@@ -4033,8 +4067,40 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
                   <strong>{Math.round(pomodoroVolume * 100)}%</strong>
                 </label>
 
+                <div className="pomodoro-custom-audio">
+                  <input
+                    ref={customAudioInputRef}
+                    type="file"
+                    accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.webm,.opus"
+                    aria-label="Upload your own audio"
+                    hidden
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) customAudio.upload(file);
+                    }}
+                  />
+                  <div className="pomodoro-audio-actions">
+                    <button type="button" className="pomodoro-audio-upload"
+                      disabled={customAudio.loading || customAudio.saving}
+                      onClick={() => customAudioInputRef.current?.click()}>
+                      <Upload size={13} aria-hidden="true" />
+                      {customAudio.saving ? "Saving audio…" : customAudio.name ? "Replace audio" : "Add your own audio"}
+                    </button>
+                    {customAudio.name && <button type="button" className="pomodoro-audio-upload"
+                      disabled={customAudio.loading || customAudio.saving} onClick={customAudio.remove}>
+                      Use default music
+                    </button>}
+                  </div>
+                  {customAudio.name && <span className="pomodoro-audio-filename" title={customAudio.name}>{customAudio.name}</span>}
+                  <p className="pomodoro-audio-storage">{customAudio.name ? "Saved in this browser on this device." : "Audio files up to 50 MB. Saved on this device."}</p>
+                  {customAudio.error && <p className="pomodoro-audio-notice" role="alert">{customAudio.error}</p>}
+                </div>
+
+                {pomodoroAudioNotice && <p className="pomodoro-audio-notice" role="status">{pomodoroAudioNotice}</p>}
+
                 {pomodoroReloadNotice && pomodoroRunning && pomodoroMusicEnabled && (
-                  <p className="pomodoro-audio-notice">Music paused after reload. Tap the music button to resume sound.</p>
+                  <p className="pomodoro-audio-notice">Music could not start automatically. Tap the music button to retry, or choose another audio file.</p>
                 )}
               </div>
             </div>
