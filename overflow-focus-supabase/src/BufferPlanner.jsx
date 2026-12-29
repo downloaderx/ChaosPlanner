@@ -3585,7 +3585,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
           onBringBack={bringBack} onFinish={finishFocus} onComplete={completeItem} onRemove={removeItem}
         />
       )}
-      <main className="bp-main" hidden={plannerView !== "columns"}>
+      <main className="bp-main" hidden={plannerView !== "columns" || Boolean(taskSearchQuery.trim())}>
         <section aria-label="Thought overflow" className="panel panel-white thoughts-panel">
           <div className="panel-title-row">
             <div className="panel-title-copy">
