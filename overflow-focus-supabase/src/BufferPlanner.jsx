@@ -32,6 +32,7 @@ import {
 import { supabase } from "./supabaseClient";
 import { ThemeSwitcher } from "./theme.jsx";
 import ProjectView from "./ProjectView.jsx";
+import TaskSearch from "./TaskSearch.jsx";
 import { useCustomAudio } from "./useCustomAudio.js";
 import "./project-view.css";
 
@@ -3571,6 +3572,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
           <FolderOpen size={16} aria-hidden="true" /> Projects
         </button>
       </div>
+      <TaskSearch key={`task-search-${user.id}`} items={[...thoughts, ...setAside]} loaded={loaded} busy={busy} focus={focus}
+        onFocus={promote} onLater={moveToSetAside} onBringBack={bringBack} onComplete={completeItem} />
       {plannerView === "projects" && (
         <ProjectView
           key={user.id} user={user} items={allVisibleItems} loaded={loaded} busy={busy} focus={focus}

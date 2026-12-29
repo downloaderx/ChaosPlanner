@@ -42,7 +42,7 @@ export default function ProjectView({ user, items, loaded, busy, focus, renderCo
       <section className="project-workspace-detail" aria-label={activeTag ? `Project ${activeTag}` : "Tasks without a project"}>
         <header className="project-workspace-heading">
           <div><h2>{activeTag ? `#${activeTag}` : "No project"}</h2><p>{done} / {projectItems.length} done</p></div>
-          <label className="project-search"><Search size={16} aria-hidden="true" /><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tasks" aria-label="Search project tasks" /></label>
+          <label className="project-search"><Search size={16} aria-hidden="true" /><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search this project" aria-label="Search project tasks" /></label>
         </header>
         {activeTag && <ProjectProfile key={activeTag} tag={activeTag} profile={profiles[activeTag]} status={status} saving={saving} onSave={saveProfile} onPrepareImage={onPrepareImage} />}
         <form className="project-add-task" onSubmit={event => {
