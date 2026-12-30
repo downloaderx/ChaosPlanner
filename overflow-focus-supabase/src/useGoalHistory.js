@@ -63,7 +63,8 @@ export function useGoalHistory(user, goal, ready) {
 
 export function useGoalCounts(user, items, timezone, from, to, enabled) {
   const key = `goal-counts-${user.id}-${timezone}-${from}-${to}`;
-  const [remote,setRemote] = useState({key:"",counts:null,status:"loading"});
+  const cached = useMemo(() => read(key,null), [key]);
+  const [remote,setRemote] = useState(() => ({key,counts:cached,status:cached!==null?"refreshing":"loading"}));
   const local = useMemo(() => {
     const counts = {};
     for (const item of items) {
@@ -73,11 +74,15 @@ export function useGoalCounts(user, items, timezone, from, to, enabled) {
     }
     return counts;
   }, [items,timezone,from,to]);
+  // Loading task rows creates a new array even after a text/tag edit. Only
+  // changes to the completed counts in this date range need a new request.
+  const localRevision = JSON.stringify(Object.entries(local).sort(([a],[b])=>a.localeCompare(b)));
   useEffect(() => {
     if (user.isGuest || !enabled) return;
     let cancelled=false,running=false;
-    const cached=read(key,null);
-    setRemote({key,counts:cached,status:"loading"});
+    // Keep the chart/calendar mounted during a background refresh, including
+    // when a completion really changed. New ranges can reuse their own cache.
+    setRemote(previous=>previous.key===key&&previous.counts!==null?previous:{key,counts:cached,status:cached!==null?"refreshing":"loading"});
     async function refresh() {
       if(cancelled||running)return; running=true;
       try {
@@ -91,7 +96,7 @@ export function useGoalCounts(user, items, timezone, from, to, enabled) {
     const visible=()=>{if(document.visibilityState==="visible")refresh();};
     window.addEventListener("focus",refresh);window.addEventListener("online",refresh);document.addEventListener("visibilitychange",visible);
     return()=>{cancelled=true;clearInterval(timer);window.removeEventListener("focus",refresh);window.removeEventListener("online",refresh);document.removeEventListener("visibilitychange",visible);};
-  }, [key,user.id,user.isGuest,from,to,enabled,items]);
+  }, [key,user.id,user.isGuest,from,to,enabled,localRevision,cached]);
   if(user.isGuest)return {counts:enabled?local:null,status:enabled?"local":"loading"};
-  return remote.key===key?remote:{counts:null,status:"loading"};
+  return remote.key===key?remote:{counts:cached,status:cached!==null?"refreshing":"loading"};
 }
