@@ -35,8 +35,8 @@
 .goal-calendar-table { width: 100%; table-layout: fixed; border-spacing: 3px; }
 .goal-calendar-table th { padding: 5px 0; color: var(--text-soft); font-size: 10px; font-weight: 600; overflow-wrap: anywhere; }
 .goal-calendar-table td { padding: 0; vertical-align: middle; }
-.goal-calendar-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 50px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
-.goal-calendar-symbol { display: flex; align-items: center; justify-content: center; height: 13px; font-size: 12px; }
+.goal-calendar-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 50px; padding: 4px 1px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.goal-calendar-symbol { display: flex; align-items: center; justify-content: center; min-height: 13px; max-width: 100%; font-size: 11px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .goal-calendar-day.is-met { background: #dceddf; border-color: #7da68a; color: #173d25; }
 .goal-calendar-day.is-missed { background: #fae5e3; border-color: #d6a5a0; color: #71312e; }
 .goal-calendar-day.is-progress { background: #fff0cc; border-color: #c9ab5d; color: #634b15; }
@@ -50,4 +50,4 @@
 .goal-calendar-detail p { margin: 5px 0 0; }
 .goal-calendar-dialog button:focus-visible, .goal-calendar-dialog select:focus-visible, .goal-calendar-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .goal-calendar-navigation button:disabled { opacity: .4; cursor: not-allowed; }
-@media (max-width: 400px) { .goal-calendar-header, .goal-calendar-body { padding: 12px; } .goal-calendar-navigation { gap: 4px; grid-template-columns: 32px minmax(0,1fr) 72px 32px; } .goal-calendar-navigation button { width: 32px; height: 36px; } .goal-calendar-day { min-height: 44px; } }
+@media (max-width: 400px) { .goal-calendar-header, .goal-calendar-body { padding: 12px; } .goal-calendar-navigation { gap: 4px; grid-template-columns: 32px minmax(0,1fr) 72px 32px; } .goal-calendar-navigation button { width: 32px; height: 36px; } .goal-calendar-day { min-height: 44px; } .goal-calendar-symbol { font-size: 10px; } }

@@ -54,7 +54,7 @@ export default function GoalCalendar({user,items,history,timezone,today,ready,on
           <table className="goal-calendar-table" aria-label={formatDay(first,{month:"long",year:"numeric"})}>
             <thead><tr>{Array.from({length:7},(_,i)=><th key={i} scope="col">{formatDay(`2024-01-0${i+1}`,{weekday:"short"})}</th>)}</tr></thead>
             <tbody>{Array.from({length:cells.length/7},(_,row)=><tr key={row}>{cells.slice(row*7,row*7+7).map((day,index)=><td key={day?.day||`empty-${index}`}>{day&&<button type="button" className={`goal-calendar-day is-${day.state}${day.day===today?" is-today":""}`} aria-pressed={selected===day.day} disabled={day.state==="future"} onClick={()=>setSelected(day.day)} aria-label={`${formatDay(day.day,{year:"numeric",month:"long",day:"numeric"})}: ${stateLabel(day.state)}, ${data.counts?day.count:"unknown"} completed, ${day.goal===null?"target not recorded":`goal ${day.goal}`}`}>
-              <span>{Number(day.day.slice(-2))}</span><span className="goal-calendar-symbol" aria-hidden="true">{day.state==="unknown"?(data.counts?day.count:"—"):<Mark state={day.state}/>}</span>
+              <span>{Number(day.day.slice(-2))}</span><span className="goal-calendar-symbol" aria-hidden="true">{day.state==="future"?<Mark state={day.state}/>:day.goal!==null?`${data.counts?day.count:"—"}/${day.goal}`:data.counts?day.count:"—"}</span>
             </button>}</td>)}</tr>)}</tbody>
           </table>
           <div className="goal-calendar-legend">{["met","missed","progress","unknown"].map(state=><span key={state} className={`is-${state}`}><Mark state={state}/>{state==="unknown"?"No saved target: counts only":stateLabel(state)}</span>)}</div>
