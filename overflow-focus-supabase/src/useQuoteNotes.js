@@ -188,8 +188,35 @@ export function useQuoteNotes(userId, isGuest) {
     }
   }), [mutate, isGuest, userId, commit, saveRotation]);
 
-  const remove = useCallback(id => mutate(async () => {
-    if (!isGuest) await request(supabase.from("quote_notes").delete().eq("id", id).eq("user_id", userId));
+  const update = useCallback((id, textValue, expectedText) => mutate(async () => {
+    const text = String(textValue || "").trim().replace(/\s+/g, " ").slice(0, 220);
+    if (!text) throw new Error("Write a quote first.");
+    const current = cacheRef.current.notes.find(note => note.id === id);
+    if (!current) throw new Error("This quote was deleted on another device. Your draft has been kept.");
+    const original = expectedText ?? current.text;
+    const changed = "This quote changed on another device. Your draft has been kept; cancel and reopen the quote to edit its latest version.";
+    if (current.text !== original) throw new Error(changed);
+    if (text === current.text) return;
+    let updated = { ...current, text };
+    if (!isGuest) {
+      const { data } = await request(supabase.from("quote_notes").update({ text }).eq("id", id).eq("user_id", userId)
+        .eq("text", original).select("id,text,created_at").maybeSingle());
+      if (!data) throw new Error(changed);
+      updated = normalize([data])[0];
+    }
+    commit({ ...cacheRef.current, notes: cacheRef.current.notes.map(note => note.id === id ? updated : note) });
+  }), [mutate, isGuest, userId, commit]);
+
+  const remove = useCallback((id, expectedText) => mutate(async () => {
+    if (expectedText !== undefined && cacheRef.current.notes.find(note => note.id === id)?.text !== expectedText) {
+      throw new Error("This quote changed or was deleted on another device. Cancel and check the latest list before deleting it.");
+    }
+    if (!isGuest) {
+      let query = supabase.from("quote_notes").delete().eq("id", id).eq("user_id", userId);
+      if (expectedText !== undefined) query = query.eq("text", expectedText).select("id").maybeSingle();
+      const { data } = await request(query);
+      if (expectedText !== undefined && !data) throw new Error("This quote changed or was deleted on another device. Cancel and check the latest list before deleting it.");
+    }
     const notes = isGuest ? cacheRef.current.notes.filter(note => note.id !== id) : await readNotes(userId);
     commit({ ...cacheRef.current, notes });
   }), [mutate, isGuest, userId, commit]);
@@ -212,5 +239,5 @@ export function useQuoteNotes(userId, isGuest) {
 
   const position = quotePosition(cache.rotation, cache.notes.length, now);
   return { notes: cache.notes, current: cache.notes[position.index] || null, remainingSeconds: position.remainingSeconds,
-    rotationMinutes: cache.rotation.rotation_minutes, loading, saving, status, error, add, remove, next, setMinutes, refresh };
+    rotationMinutes: cache.rotation.rotation_minutes, loading, saving, status, error, add, update, remove, next, setMinutes, refresh };
 }

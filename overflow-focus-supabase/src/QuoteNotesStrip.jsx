@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { Plus, Quote, Shuffle, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
+import { List, Plus, Quote, Shuffle, Trash2 } from "lucide-react";
 import { useQuoteNotes, QUOTE_ROTATION_MINUTES } from "./useQuoteNotes.js";
+import QuoteNotesList from "./QuoteNotesList.jsx";
 
 const formatTimer = seconds => String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
 
@@ -9,11 +10,13 @@ export default function QuoteNotesStrip({ user, busy = false }) {
   const quoteNotes = quotes.notes, quoteRotationMinutes = quotes.rotationMinutes, currentQuoteNote = quotes.current;
   const [quoteDraft, setQuoteDraft] = useState("");
   const [quotePanelOpen, setQuotePanelOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const listId = useId();
   const showNextQuoteNote = () => quotes.next();
   async function addQuoteNote(event) { event.preventDefault(); if (await quotes.add(quoteDraft)) setQuoteDraft(""); }
   const deleteCurrentQuoteNote = () => { if (currentQuoteNote) quotes.remove(currentQuoteNote.id); };
   return (
-<section className="quote-notes-strip" aria-label="Quotes and reminders">
+    <section className="quote-notes-strip" aria-label="Quotes and reminders">
         <div className="quote-note-main">
           <Quote size={16} aria-hidden="true" />
           <div>
@@ -48,6 +51,9 @@ export default function QuoteNotesStrip({ user, busy = false }) {
             <Plus size={14} />
             add
           </button>
+          <button type="button" onClick={() => setListOpen(open => !open)} aria-expanded={listOpen} aria-controls={listId} aria-label="All saved quotes">
+            <List size={14} />all quotes ({quoteNotes.length})
+          </button>
         </div>
         <div className="quote-note-status">
           <span>{quotes.loading ? "Loading quotes…" : quoteNotes.length < 2 ? "Add at least two quotes to start automatic rotation." : <>Next quote in <span role="timer" aria-live="off" aria-label="Time until next quote">{formatTimer(quotes.remainingSeconds)}</span></>}</span>
@@ -78,6 +84,8 @@ export default function QuoteNotesStrip({ user, busy = false }) {
             )}
           </div>
         )}
+        <QuoteNotesList id={listId} hidden={!listOpen} notes={quoteNotes} currentId={currentQuoteNote?.id}
+          loading={quotes.loading} disabled={busy || quotes.loading || quotes.saving} onUpdate={quotes.update} onRemove={quotes.remove} />
       </section>
   );
 }
