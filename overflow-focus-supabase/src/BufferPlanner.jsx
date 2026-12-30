@@ -24,7 +24,6 @@ import {
   FolderOpen,
   Shuffle,
   Target,
-  Quote,
   Image as ImageIcon,
   Columns3,
   Upload,
@@ -36,6 +35,7 @@ import ProjectView from "./ProjectView.jsx";
 import TaskSearch from "./TaskSearch.jsx";
 import { dayKey, deviceTimezone } from "./goalProgress";
 import { useCustomAudio } from "./useCustomAudio.js";
+import QuoteNotesStrip from "./QuoteNotesStrip.jsx";
 import "./project-view.css";
 
 const ROTATIONS = [-2, 1.5, -1, 2, -1.5, 1, -2.5, 0.5];
@@ -58,10 +58,9 @@ const GUEST_SYNC_PROMPT_MIN_ITEMS = 3;
 const REMOTE_SYNC_INTERVAL_MS = 2 * 60 * 1000;
 const TAG_SORT_STORAGE_PREFIX = "the-one-thing-tag-sort";
 const ITEM_IMAGE_STORAGE_PREFIX = "the-one-thing-item-images";
-const QUOTE_NOTES_STORAGE_PREFIX = "the-one-thing-quote-notes";
-const QUOTE_ROTATION_STORAGE_PREFIX = "the-one-thing-quote-rotation";
+
 const QUOTE_ITEM_PREFIX = "[[quote-note]]";
-const QUOTE_ROTATION_MINUTE_OPTIONS = [1, 3, 5, 10, 15, 30];
+
 const ITEM_IMAGE_MAX_SIZE = 640;
 const ITEM_IMAGE_QUALITY = 0.72;
 const PERIOD_FOCUS_STORAGE_PREFIX = "the-one-thing-period-focus";
@@ -213,78 +212,12 @@ function applyStoredItemImages(items, userId) {
   });
 }
 
-function getQuoteNotesStorageKey(userId) {
-  return `${QUOTE_NOTES_STORAGE_PREFIX}-${userId}`;
-}
-
-function getQuoteMigrationStorageKey(userId, target) {
-  return `${QUOTE_NOTES_STORAGE_PREFIX}-${userId}-${target}-migrated`;
-}
-
-function normalizeQuoteNote(row) {
-  const text = String(row.text || "").trim().slice(0, 220);
-  return {
-    id: row.id,
-    text,
-    createdAt: row.created_at || row.createdAt || new Date().toISOString(),
-  };
-}
-
 function hasItemContent(item) {
   return Boolean(item.text || item.imageUrl);
 }
 
-function hasQuoteNoteContent(note) {
-  return Boolean(note.text);
-}
-
-function encodeQuoteItemText(text) {
-  return `${QUOTE_ITEM_PREFIX}${String(text || "").trim().slice(0, 220)}`;
-}
-
-function decodeQuoteItemText(text) {
-  const value = String(text || "");
-  return value.startsWith(QUOTE_ITEM_PREFIX) ? value.slice(QUOTE_ITEM_PREFIX.length).trim() : "";
-}
-
 function isQuoteFallbackItem(row) {
   return String(row?.text || "").startsWith(QUOTE_ITEM_PREFIX);
-}
-
-function createLocalQuoteNote(text) {
-  return {
-    id: `quote-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    text: String(text || "").trim().slice(0, 220),
-    createdAt: new Date().toISOString(),
-  };
-}
-
-function readStoredQuoteNotes(userId) {
-  if (typeof window === "undefined") return [];
-
-  try {
-    const parsed = JSON.parse(localStorage.getItem(getQuoteNotesStorageKey(userId)));
-    return Array.isArray(parsed) ? parsed.map(normalizeQuoteNote).filter(hasQuoteNoteContent) : [];
-  } catch (err) {
-    return [];
-  }
-}
-
-function writeStoredQuoteNotes(userId, notes) {
-  if (typeof window === "undefined") return;
-
-  try {
-    localStorage.setItem(getQuoteNotesStorageKey(userId), JSON.stringify(notes.map(normalizeQuoteNote).filter(hasQuoteNoteContent)));
-  } catch (err) {
-    throw new Error("Could not save quote notes in this browser.");
-  }
-}
-
-function readStoredQuoteRotationMinutes(userId) {
-  if (typeof window === "undefined") return 5;
-
-  const stored = Number(localStorage.getItem(`${QUOTE_ROTATION_STORAGE_PREFIX}-${userId}`));
-  return QUOTE_ROTATION_MINUTE_OPTIONS.includes(stored) ? stored : 5;
 }
 
 function resizeItemImage(file) {
@@ -422,11 +355,6 @@ function isMissingDeletedAtColumn(error) {
     error?.message?.toLowerCase().includes("deleted_at") ||
     error?.details?.toLowerCase().includes("deleted_at")
   );
-}
-
-function isMissingQuoteNotes(error) {
-  const message = `${error?.message || ""} ${error?.details || ""}`.toLowerCase();
-  return error?.code === "42P01" || message.includes("quote_notes");
 }
 
 function isMissingItemImageColumns(error) {
@@ -766,7 +694,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   const [projectTagAvailable, setProjectTagAvailable] = useState(true);
   const [itemImagesAvailable, setItemImagesAvailable] = useState(true);
   const [trashAvailable, setTrashAvailable] = useState(true);
-  const [quoteNotesAvailable, setQuoteNotesAvailable] = useState(true);
+
   const [busy, setBusy] = useState(false);
   const [accountMessage, setAccountMessage] = useState("");
   const [accountError, setAccountError] = useState("");
@@ -790,12 +718,9 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   const [openProjectStat, setOpenProjectStat] = useState(null);
   const [selectedProject, setSelectedProject] = useState(null);
   const [selectedItemImage, setSelectedItemImage] = useState(null);
-  const [quoteNotes, setQuoteNotes] = useState(() => readStoredQuoteNotes(user.id));
-  const [quoteDraft, setQuoteDraft] = useState("");
+
   const [draftImage, setDraftImage] = useState("");
-  const [quotePanelOpen, setQuotePanelOpen] = useState(false);
-  const [quoteIndex, setQuoteIndex] = useState(0);
-  const [quoteRotationMinutes, setQuoteRotationMinutes] = useState(() => readStoredQuoteRotationMinutes(user.id));
+
   const [liveTagSort, setLiveTagSort] = useState(() => readStoredTagSort(user.id, "live"));
   const [laterTagSort, setLaterTagSort] = useState(() => readStoredTagSort(user.id, "later"));
   const [periodFocus, setPeriodFocus] = useState(() => readStoredPeriodFocus(user.id));
@@ -867,7 +792,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   const dailyGoalDraftDirty = dailyGoalDraftValue !== dailyGoal;
   const dailyGoalDraftCanSave = settingsLoaded && !dailyGoalSaving && !dailyGoalLockedToday && dailyGoalDraftDirty;
   const breakUnlocked = pomodoroMode === "break";
-  const currentQuoteNote = quoteNotes.length ? quoteNotes[quoteIndex % quoteNotes.length] : null;
+
   const displayThoughts = liveTagSort ? sortByProjectThenText(thoughts) : thoughts;
   const displaySetAside = laterTagSort ? sortByProjectThenText(setAside) : setAside;
   const wheelItems = [
@@ -928,148 +853,6 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     },
     []
   );
-
-  const loadQuoteNotes = useCallback(async () => {
-    if (isGuest) {
-      setQuoteNotesAvailable(true);
-      setQuoteNotes(readStoredQuoteNotes(user.id));
-      return;
-    }
-
-    async function loadFallbackQuoteItems() {
-      const { data: fallbackData, error: fallbackError } = await supabase
-        .from("items")
-        .select("id,text,started_at")
-        .eq("user_id", user.id)
-        .eq("column", "log")
-        .like("text", `${QUOTE_ITEM_PREFIX}%`)
-        .order("started_at", { ascending: false });
-
-      if (fallbackError) throw fallbackError;
-
-      let fallbackNotes = (fallbackData || [])
-        .map((row) => ({
-          id: row.id,
-          text: decodeQuoteItemText(row.text),
-          createdAt: row.started_at || new Date().toISOString(),
-        }))
-        .filter(hasQuoteNoteContent);
-
-      const localNotes = readStoredQuoteNotes(user.id);
-      const migrationKey = getQuoteMigrationStorageKey(user.id, "items-fallback");
-      const migrated = typeof window !== "undefined" && localStorage.getItem(migrationKey) === "true";
-
-      if (!migrated && localNotes.length) {
-        const existingTexts = new Set(fallbackNotes.map((note) => note.text.toLowerCase()));
-        const rows = localNotes
-          .filter((note) => note.text && !existingTexts.has(note.text.toLowerCase()))
-          .map((note) => ({
-            user_id: user.id,
-            column: "log",
-            text: encodeQuoteItemText(note.text),
-            started_at: note.createdAt || new Date().toISOString(),
-            finished_at: note.createdAt || new Date().toISOString(),
-          }));
-
-        if (rows.length) {
-          const { error: insertError } = await supabase.from("items").insert(rows);
-          if (!insertError) {
-            const refresh = await supabase
-              .from("items")
-              .select("id,text,started_at")
-              .eq("user_id", user.id)
-              .eq("column", "log")
-              .like("text", `${QUOTE_ITEM_PREFIX}%`)
-              .order("started_at", { ascending: false });
-
-            if (!refresh.error) {
-              fallbackNotes = (refresh.data || [])
-                .map((row) => ({
-                  id: row.id,
-                  text: decodeQuoteItemText(row.text),
-                  createdAt: row.started_at || new Date().toISOString(),
-                }))
-                .filter(hasQuoteNoteContent);
-            }
-          }
-        }
-
-        try {
-          localStorage.setItem(migrationKey, "true");
-        } catch (err) {
-          // Local migration marker can wait.
-        }
-      }
-
-      setQuoteNotesAvailable(false);
-      setQuoteNotes(fallbackNotes);
-      try {
-        writeStoredQuoteNotes(user.id, fallbackNotes);
-      } catch (err) {
-        // Remote fallback is still loaded for this session.
-      }
-    }
-
-    const { data, error: quoteError } = await supabase
-      .from("quote_notes")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
-
-    if (quoteError) {
-      if (isMissingQuoteNotes(quoteError)) {
-        await loadFallbackQuoteItems();
-        return;
-      }
-
-      throw quoteError;
-    }
-
-    let nextNotes = (data || []).map(normalizeQuoteNote).filter(hasQuoteNoteContent);
-    const localNotes = readStoredQuoteNotes(user.id);
-    const migrationKey = getQuoteMigrationStorageKey(user.id, "quote-notes");
-    const migrated = typeof window !== "undefined" && localStorage.getItem(migrationKey) === "true";
-
-    if (!migrated && localNotes.length) {
-      const existingTexts = new Set(nextNotes.map((note) => note.text.toLowerCase()));
-      const rows = localNotes
-        .filter((note) => note.text && !existingTexts.has(note.text.toLowerCase()))
-        .map((note) => ({
-          user_id: user.id,
-          text: note.text,
-          created_at: note.createdAt || new Date().toISOString(),
-        }));
-
-      if (rows.length) {
-        const { error: insertError } = await supabase.from("quote_notes").insert(rows);
-        if (!insertError) {
-          const refresh = await supabase
-            .from("quote_notes")
-            .select("*")
-            .eq("user_id", user.id)
-            .order("created_at", { ascending: false });
-
-          if (!refresh.error) {
-            nextNotes = (refresh.data || []).map(normalizeQuoteNote).filter(hasQuoteNoteContent);
-          }
-        }
-      }
-
-      try {
-        localStorage.setItem(migrationKey, "true");
-      } catch (err) {
-        // Local migration marker can wait.
-      }
-    }
-
-    setQuoteNotesAvailable(true);
-    setQuoteNotes(nextNotes);
-    try {
-      writeStoredQuoteNotes(user.id, nextNotes);
-    } catch (err) {
-      // Remote notes loaded; local cache can wait.
-    }
-  }, [isGuest, user.id]);
 
   const saveRemotePeriodFocusSettings = useCallback(
     async (nextFocus) => {
@@ -1315,7 +1098,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
 
     async function loadPlanner() {
       try {
-        if (!cancelled) await Promise.all([loadItems(), loadQuoteNotes()]);
+        if (!cancelled) await loadItems();
       } catch (err) {
         if (!cancelled) {
           setError(err.message || "Couldn't load your saved data.");
@@ -1329,7 +1112,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     return () => {
       cancelled = true;
     };
-  }, [loadItems, loadQuoteNotes]);
+  }, [loadItems]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1365,31 +1148,10 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   }, [laterTagSort, user.id]);
 
   useEffect(() => {
-    setQuoteNotes(readStoredQuoteNotes(user.id));
+
     setDraftImage("");
-    setQuoteIndex(0);
-    setQuotePanelOpen(false);
-    setQuoteRotationMinutes(readStoredQuoteRotationMinutes(user.id));
+
   }, [user.id]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    localStorage.setItem(`${QUOTE_ROTATION_STORAGE_PREFIX}-${user.id}`, String(quoteRotationMinutes));
-  }, [quoteRotationMinutes, user.id]);
-
-  useEffect(() => {
-    setQuoteIndex((index) => (quoteNotes.length ? index % quoteNotes.length : 0));
-  }, [quoteNotes.length]);
-
-  useEffect(() => {
-    if (quoteNotes.length < 2) return undefined;
-
-    const intervalId = window.setInterval(() => {
-      setQuoteIndex((index) => (index + 1) % quoteNotes.length);
-    }, quoteRotationMinutes * 60 * 1000);
-
-    return () => window.clearInterval(intervalId);
-  }, [quoteNotes.length, quoteRotationMinutes]);
 
   useEffect(() => {
     const storedFocus = readStoredPeriodFocus(user.id);
@@ -1693,7 +1455,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
 
     async function refreshRemoteData() {
       try {
-        await Promise.all([loadItems(), loadQuoteNotes(), refreshSyncedSettings()]);
+        await Promise.all([loadItems(), refreshSyncedSettings()]);
       } catch (err) {
         // Background sync should not interrupt the current session.
       }
@@ -1714,7 +1476,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
       window.removeEventListener("focus", refreshRemoteData);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [isGuest, loadItems, loadQuoteNotes, user.id]);
+  }, [isGuest, loadItems, user.id]);
 
   useEffect(() => {
     setDailyGoalDraft(String(dailyGoal));
@@ -2960,11 +2722,6 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     });
   }
 
-  function showNextQuoteNote() {
-    if (quoteNotes.length < 2) return;
-    setQuoteIndex((index) => (index + 1) % quoteNotes.length);
-  }
-
   async function handleDraftImageChange(event) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -2977,94 +2734,6 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     } finally {
       event.target.value = "";
     }
-  }
-
-  async function addQuoteNote(event) {
-    event.preventDefault();
-
-    const text = quoteDraft.trim().replace(/\s+/g, " ").slice(0, 220);
-    if (!text) return;
-
-    async function addFallbackQuoteNote() {
-      const timestamp = new Date().toISOString();
-      const { error: fallbackError } = await supabase.from("items").insert({
-        user_id: user.id,
-        column: "log",
-        text: encodeQuoteItemText(text),
-        started_at: timestamp,
-        finished_at: timestamp,
-      });
-
-      if (fallbackError) {
-        const nextNotes = [createLocalQuoteNote(text), ...quoteNotes];
-        writeStoredQuoteNotes(user.id, nextNotes);
-        setQuoteNotes(nextNotes);
-      } else {
-        await loadQuoteNotes();
-      }
-    }
-
-    runMutation(async () => {
-      if (isGuest) {
-        const nextNotes = [createLocalQuoteNote(text), ...quoteNotes];
-        writeStoredQuoteNotes(user.id, nextNotes);
-        setQuoteNotes(nextNotes);
-      } else if (!quoteNotesAvailable) {
-        await addFallbackQuoteNote();
-      } else {
-        const { error: insertError } = await supabase.from("quote_notes").insert({
-          user_id: user.id,
-          text,
-        });
-
-        if (insertError) {
-          if (isMissingQuoteNotes(insertError)) {
-            setQuoteNotesAvailable(false);
-            await addFallbackQuoteNote();
-          } else {
-            throw insertError;
-          }
-        } else {
-          await loadQuoteNotes();
-        }
-      }
-
-      setQuoteDraft("");
-      setQuoteIndex(0);
-    });
-  }
-
-  async function deleteCurrentQuoteNote() {
-    if (!currentQuoteNote) return;
-
-    runMutation(async () => {
-      if (isGuest || currentQuoteNote.id.startsWith("quote-")) {
-        const nextNotes = quoteNotes.filter((note) => note.id !== currentQuoteNote.id);
-        writeStoredQuoteNotes(user.id, nextNotes);
-        setQuoteNotes(nextNotes);
-      } else if (!quoteNotesAvailable) {
-        const { error: deleteError } = await supabase
-          .from("items")
-          .delete()
-          .eq("id", currentQuoteNote.id)
-          .eq("user_id", user.id)
-          .eq("column", "log");
-
-        if (deleteError) throw deleteError;
-        await loadQuoteNotes();
-      } else {
-        const { error: deleteError } = await supabase
-          .from("quote_notes")
-          .delete()
-          .eq("id", currentQuoteNote.id)
-          .eq("user_id", user.id);
-
-        if (deleteError) throw deleteError;
-        await loadQuoteNotes();
-      }
-
-      setQuoteIndex(0);
-    });
   }
 
   function timeAgo(timestamp) {
@@ -3366,65 +3035,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
         </div>
       )}
 
-      <section className="quote-notes-strip" aria-label="Quotes and reminders">
-        <div className="quote-note-main">
-          <Quote size={16} aria-hidden="true" />
-          <div>
-            <p className="quote-note-kicker">quotes / rady / moje hlasky</p>
-            {currentQuoteNote ? (
-              <blockquote>{currentQuoteNote.text}</blockquote>
-            ) : (
-              <blockquote>Add reminders that are not tasks. Tiny advice, your own lines, things worth hearing again.</blockquote>
-            )}
-          </div>
-        </div>
-        <div className="quote-note-controls">
-          <label>
-            <span>every</span>
-            <select
-              value={quoteRotationMinutes}
-              onChange={(event) => setQuoteRotationMinutes(Number(event.target.value))}
-              aria-label="Quote rotation interval"
-            >
-              {QUOTE_ROTATION_MINUTE_OPTIONS.map((minutes) => (
-                <option key={minutes} value={minutes}>
-                  {minutes}m
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={showNextQuoteNote} disabled={quoteNotes.length < 2} aria-label="Show another quote">
-            <Shuffle size={14} />
-          </button>
-          <button type="button" onClick={() => setQuotePanelOpen((open) => !open)} aria-expanded={quotePanelOpen}>
-            <Plus size={14} />
-            add
-          </button>
-        </div>
-        {quotePanelOpen && (
-          <div className="quote-note-panel">
-            <form onSubmit={addQuoteNote}>
-              <textarea
-                value={quoteDraft}
-                onChange={(event) => setQuoteDraft(event.target.value)}
-                maxLength={220}
-                placeholder="quote, rada, vlastna myslienka..."
-                disabled={busy}
-              />
-              <button type="submit" disabled={busy || !quoteDraft.trim()}>
-                <Plus size={14} />
-                save
-              </button>
-            </form>
-            {currentQuoteNote && (
-              <button type="button" className="quote-note-delete" onClick={deleteCurrentQuoteNote} disabled={busy}>
-                <Trash2 size={13} />
-                delete shown
-              </button>
-            )}
-          </div>
-        )}
-      </section>
+      <QuoteNotesStrip user={user} busy={busy} />
 
       {selectedProject && selectedProjectItems && (
         <div className="project-modal-backdrop" role="presentation" onClick={closeProjectModal}>

@@ -2586,6 +2586,20 @@ input:disabled {
   gap: 7px;
 }
 
+.quote-note-status {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 14px;
+  color: var(--text-soft);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.quote-note-status [role="timer"] { font-variant-numeric: tabular-nums; }
+.quote-note-retry { padding: 3px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.quote-note-error { grid-column: 1 / -1; margin: 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
+
 .quote-note-controls label {
   display: inline-flex;
   align-items: center;
