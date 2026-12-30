@@ -689,15 +689,44 @@ function getInitialPomodoroState(userId) {
   }
 }
 
-export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest, onNavigateHome }) {
+export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest }) {
   const [taskSearchQuery, setTaskSearchQuery] = useState("");
   const [plannerView, setPlannerView] = useState(() => {
-    try { return localStorage.getItem("planner-view") === "projects" ? "projects" : "columns"; }
+    try {
+      const requested = new URLSearchParams(window.location.search).get("view");
+      if (requested === "columns" || requested === "projects") return requested;
+      return localStorage.getItem("planner-view") === "projects" ? "projects" : "columns";
+    }
     catch { return "columns"; }
   });
   useEffect(() => {
     try { localStorage.setItem("planner-view", plannerView); } catch { /* Browser storage is optional. */ }
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("view") !== plannerView) {
+      url.searchParams.set("view", plannerView);
+      window.history.replaceState(null, "", url);
+    }
   }, [plannerView]);
+  useEffect(() => {
+    const restoreView = () => setPlannerView(new URLSearchParams(window.location.search).get("view") === "projects" ? "projects" : "columns");
+    window.addEventListener("popstate", restoreView);
+    return () => window.removeEventListener("popstate", restoreView);
+  }, []);
+  function switchPlannerView(view) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("view") !== view) {
+      url.searchParams.set("view", view);
+      window.history.pushState(null, "", url);
+    }
+    setPlannerView(view);
+  }
+  function openColumns(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setTaskSearchQuery("");
+    switchPlannerView("columns");
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
   const [thoughts, setThoughts] = useState([]);
   const [setAside, setSetAside] = useState([]);
   const [focus, setFocus] = useState(null);
@@ -2964,8 +2993,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
             <div className="header-copy">
               
   <div className="title-row">
-    <button type="button" className="desktop-title-logo brand-mark planner-home-logo" onClick={onNavigateHome} title="Home" aria-label="Home" />
-    <h1><button type="button" className="planner-home-title" onClick={onNavigateHome} title="Home">The One Thing</button></h1>
+    <a className="desktop-title-logo brand-mark planner-home-logo" href="?view=columns" onClick={openColumns} title="Open Columns" aria-label="Open Columns" />
+    <h1><a className="planner-home-title" href="?view=columns" onClick={openColumns} title="Open Columns">The One Thing</a></h1>
     <div className="title-actions">
       <button
         type="button"
@@ -3180,7 +3209,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   )}
   <p>An anti-chaos planner for noisy minds.</p>
   <div className="header-controls">
-    <button type="button" className="mobile-theme-logo brand-mark planner-home-logo" onClick={onNavigateHome} title="Home" aria-label="Home" />
+    <a className="mobile-theme-logo brand-mark planner-home-logo" href="?view=columns" onClick={openColumns} title="Open Columns" aria-label="Open Columns" />
     <ThemeSwitcher theme={theme} onChange={onThemeChange} />
   </div>
 </div>
@@ -3444,10 +3473,10 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
       )}
 
       <div className="planner-view-toolbar" role="group" aria-label="Planner view">
-        <button type="button" aria-pressed={plannerView === "columns"} onClick={() => setPlannerView("columns")}>
+        <button type="button" aria-pressed={plannerView === "columns"} onClick={() => switchPlannerView("columns")}>
           <Columns3 size={16} aria-hidden="true" /> Columns
         </button>
-        <button type="button" aria-pressed={plannerView === "projects"} onClick={() => setPlannerView("projects")}>
+        <button type="button" aria-pressed={plannerView === "projects"} onClick={() => switchPlannerView("projects")}>
           <FolderOpen size={16} aria-hidden="true" /> Projects
         </button>
       </div>

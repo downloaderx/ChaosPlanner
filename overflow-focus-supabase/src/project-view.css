@@ -2,6 +2,7 @@
 .projects-workspace[hidden] { display: none !important; }
 .planner-home-title { padding: 0; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; line-height: inherit; cursor: pointer; white-space: inherit; }
 .planner-home-logo { padding: 0; cursor: pointer; flex-shrink: 0; }
+.planner-home-title, .planner-home-logo { text-decoration: none; }
 .planner-home-title:focus-visible, .planner-home-logo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .log-item .item-copy { overflow-wrap: anywhere; }
 .log-item .reopen-item-btn { flex: 0 0 30px; width: 30px; height: 30px; }
