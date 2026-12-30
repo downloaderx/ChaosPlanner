@@ -95,6 +95,9 @@
 .projects-workspace button:focus-visible, .planner-view-toolbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .project-view-empty { color: var(--text-soft); padding: 24px 0; }
 @media (max-width: 640px) {
+  .planner-view-toolbar, .task-search, .projects-workspace {
+    width: min(360px, calc(100% - 48px));
+  }
   .projects-workspace { grid-template-columns: minmax(0, 1fr); padding: 14px; gap: 18px; }
   .projects-navigation { border-right: 0; border-bottom: 1px solid var(--border); padding: 0 0 12px; max-height: 180px; overflow: auto; }
   .projects-navigation h2 { margin-bottom: 8px; }

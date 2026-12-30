@@ -7744,8 +7744,8 @@ button.project-chip.editable:focus-visible {
   --radius-card: 11px !important;
   --panel-border-width: 1px !important;
   --panel-border-style: solid !important;
-  --planner-left-column: 425px;
-  --planner-main-column: 404px;
+  --planner-left-column: min(460px, calc((100vw - 108px) / 3 + 20px));
+  --planner-main-column: min(440px, calc((100vw - 108px) / 3));
   --planner-gap: 20px;
   --planner-content-width: calc(
     var(--planner-left-column) + var(--planner-main-column) + var(--planner-main-column) + (var(--planner-gap) * 2)
@@ -7870,7 +7870,12 @@ button.project-chip.editable:focus-visible {
   min-height: 220px !important;
 }
 
-@media (max-width: 980px) and (min-width: 641px) {
+@media (max-width: 1199px) and (min-width: 641px) {
+  .planner-shell {
+    --planner-left-column: min(460px, calc((100vw - 68px) / 2));
+    --planner-main-column: var(--planner-left-column);
+  }
+
   .planner-header,
   .bp-main,
   [data-theme="pixel"] .planner-header,
@@ -7891,6 +7896,11 @@ button.project-chip.editable:focus-visible {
   [data-theme="brutalist"] .bp-main {
     grid-template-columns: var(--planner-left-column) var(--planner-left-column) !important;
   }
+
+  .thoughts-panel { grid-column: 1; grid-row: 1 / span 2; }
+  .focus-panel { grid-column: 2; grid-row: 1; }
+  .panel-aside { grid-column: 2; grid-row: 2; }
+  .log-panel { grid-column: 1 / -1; grid-row: 3; }
 }
 
 @media (max-width: 640px) {
@@ -9228,7 +9238,7 @@ button.project-chip.editable:focus-visible {
   }
 
   .quote-notes-strip {
-    width: calc(100% - 32px) !important;
+    width: min(360px, calc(100% - 48px)) !important;
     margin: 10px auto 18px !important;
     background: color-mix(in srgb, var(--surface) 84%, transparent) !important;
   }
@@ -9239,8 +9249,9 @@ button.project-chip.editable:focus-visible {
   [data-theme="cyberpunk"] .bp-main,
   [data-theme="brutalist"] .bp-main {
     width: 100% !important;
+    grid-template-columns: minmax(0, 360px) !important;
     gap: 20px !important;
-    padding: 0 14px 42px !important;
+    padding: 0 24px 42px !important;
   }
 
   .panel,
@@ -9248,8 +9259,8 @@ button.project-chip.editable:focus-visible {
   .panel-aside,
   .focus-panel,
   .log-panel {
-    width: min(100%, 380px) !important;
-    max-width: calc(100vw - 32px) !important;
+    width: 100% !important;
+    max-width: 100% !important;
     margin-left: auto !important;
     margin-right: auto !important;
     padding: 14px !important;
