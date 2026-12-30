@@ -2080,6 +2080,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
         const items = readGuestItems();
         items.unshift(createLocalItem({ column: "thoughts", text, projectTag, imageUrl }));
         writeGuestItems(items);
+        setLiveTagSort(false);
         afterSave?.();
         await loadItems();
         return;
@@ -2122,6 +2123,9 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
         rememberStoredItemImage(user.id, insertedItem.id, imageUrl, text || "task image");
       }
 
+      // New tasks should appear first, even if a saved tag sort was active.
+      // Staying in date order also keeps subsequent tag edits from moving them.
+      setLiveTagSort(false);
       afterSave?.();
       await loadItems();
     });
@@ -3835,12 +3839,12 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
               onClick={() => setLiveTagSort((value) => !value)}
               aria-pressed={liveTagSort}
               disabled={thoughts.length < 2}
-              title={liveTagSort ? "Use natural live order" : "Sort live thoughts by project tag A-Z"}
+              title={liveTagSort ? "Show newest live thoughts first" : "Sort live thoughts by project tag A-Z"}
             >
               <Hash size={12} aria-hidden="true" />
               tags A-Z
             </button>
-            <span>{liveTagSort ? "sorted by project tag" : "natural order"}</span>
+            <span>{liveTagSort ? "sorted by project tag" : "newest first"}</span>
           </div>
 
           <div className="bp-scroll thought-list">
