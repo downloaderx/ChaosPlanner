@@ -19,3 +19,35 @@
 .weekly-goal-legend > span { display: inline-flex; align-items: center; gap: 4px; }
 .weekly-goal-legend i { width: 14px; border-top: 1px dashed var(--text); }
 .weekly-goal-note { margin: 8px 0 0; color: var(--text-soft); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.goal-calendar-open { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; max-width: 100%; margin-top: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--chip-bg); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.goal-calendar-open:disabled { opacity: .5; cursor: wait; }
+.goal-calendar-backdrop { position: fixed; inset: 0; z-index: 30000; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(15,24,20,.6); }
+.goal-calendar-dialog { display: flex; flex-direction: column; width: min(540px,100%); max-height: calc(100dvh - 24px); min-height: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-family: var(--font-body); box-shadow: 0 24px 70px rgba(0,0,0,.25); }
+.goal-calendar-header { display: flex; flex: 0 0 auto; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px; border-bottom: 1px solid var(--border); }
+.goal-calendar-header h2 { margin: 0; font: inherit; font-size: 19px; font-weight: 800; }
+.goal-calendar-header p { margin: 6px 0 0; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.goal-calendar-header button, .goal-calendar-navigation button { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: 0 0 36px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
+.goal-calendar-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 16px; }
+.goal-calendar-navigation { display: grid; grid-template-columns: 36px minmax(0,1fr) minmax(76px,.7fr) 36px; gap: 7px; align-items: center; }
+.goal-calendar-navigation label { min-width: 0; }
+.goal-calendar-navigation select { width: 100%; min-width: 0; height: 38px; padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+.goal-calendar-this-month { margin: 10px 0 8px; padding: 6px 10px; min-height: 32px; border: 1px solid var(--border); border-radius: 6px; background: var(--chip-bg); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.goal-calendar-table { width: 100%; table-layout: fixed; border-spacing: 3px; }
+.goal-calendar-table th { padding: 5px 0; color: var(--text-soft); font-size: 10px; font-weight: 600; overflow-wrap: anywhere; }
+.goal-calendar-table td { padding: 0; vertical-align: middle; }
+.goal-calendar-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 50px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.goal-calendar-symbol { display: flex; align-items: center; justify-content: center; height: 13px; font-size: 12px; }
+.goal-calendar-day.is-met { background: #dceddf; border-color: #7da68a; color: #173d25; }
+.goal-calendar-day.is-missed { background: #fae5e3; border-color: #d6a5a0; color: #71312e; }
+.goal-calendar-day.is-progress { background: #fff0cc; border-color: #c9ab5d; color: #634b15; }
+.goal-calendar-day.is-unknown { background: var(--surface-soft); border-style: dashed; color: var(--text-soft); }
+.goal-calendar-day.is-future { opacity: .4; cursor: default; }
+.goal-calendar-day.is-today { border-width: 2px; font-weight: 800; }
+.goal-calendar-day[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 1px; }
+.goal-calendar-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 14px 0; font-size: 11px; }
+.goal-calendar-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.goal-calendar-detail { padding: 12px; min-height: 74px; border: 1px solid var(--border); border-radius: 6px; background: var(--chip-bg); font-size: 12px; line-height: 1.5; }
+.goal-calendar-detail p { margin: 5px 0 0; }
+.goal-calendar-dialog button:focus-visible, .goal-calendar-dialog select:focus-visible, .goal-calendar-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.goal-calendar-navigation button:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 400px) { .goal-calendar-header, .goal-calendar-body { padding: 12px; } .goal-calendar-navigation { gap: 4px; grid-template-columns: 32px minmax(0,1fr) 72px 32px; } .goal-calendar-navigation button { width: 32px; height: 36px; } .goal-calendar-day { min-height: 44px; } }

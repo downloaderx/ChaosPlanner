@@ -1,73 +1,49 @@
-import { useEffect, useState } from "react";
-import { Check, Minus } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, Check, Minus } from "lucide-react";
+import { dayKey, formatDay, progressDay, shiftDay, stateLabel } from "./goalProgress";
+import { useGoalCounts, useGoalHistory } from "./useGoalHistory";
+import GoalCalendar from "./GoalCalendar";
 import "./weekly-goal.css";
 
-function localDay(date) {
-  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-}
-
-export default function WeeklyGoalChart({ items, goal, loaded }) {
-  const [now, setNow] = useState(() => new Date());
-  const today = localDay(now);
-
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    const midnight = new Date();
-    midnight.setHours(24, 0, 1, 0);
-    const timer = setTimeout(refresh, midnight.getTime() - Date.now());
-    window.addEventListener("focus", refresh);
-    return () => { clearTimeout(timer); window.removeEventListener("focus", refresh); };
-  }, [today]);
-
-  const target = Math.max(1, Number(goal) || 1);
-  const counts = new Map();
-  for (const item of items) {
-    if (item.column !== "log" || item.deletedAt || !item.finishedAt) continue;
-    const date = new Date(item.finishedAt);
-    if (!Number.isFinite(date.getTime())) continue;
-    const key = localDay(date);
-    counts.set(key, (counts.get(key) || 0) + 1);
-  }
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(now);
-    date.setHours(12, 0, 0, 0);
-    date.setDate(date.getDate() - 7 + index);
-    const key = localDay(date);
-    return { key, date, count: counts.get(key) || 0 };
-  });
-  const maximum = Math.max(target, ...days.map(day => day.count));
-  const reached = days.filter(day => day.count >= target).length;
-  const total = days.reduce((sum, day) => sum + day.count, 0);
-  const shortDate = date => date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
+export default function WeeklyGoalChart({ user, items, goal, loaded }) {
+  const [now,setNow]=useState(()=>new Date());
+  const [calendarOpen,setCalendarOpen]=useState(false);
+  const closeCalendar=useCallback(()=>setCalendarOpen(false),[]);
+  const history=useGoalHistory(user,goal,loaded);
+  const today=dayKey(now,history.timezone);
+  const first=shiftDay(today,-7),last=shiftDay(today,-1);
+  const progress=useGoalCounts(user,items,history.timezone,first,last,loaded&&history.status!=="loading");
+  useEffect(()=>{
+    const refresh=()=>setNow(new Date());
+    const timer=setInterval(refresh,60000);window.addEventListener("focus",refresh);
+    return()=>{clearInterval(timer);window.removeEventListener("focus",refresh);};
+  },[]);
+  const days=Array.from({length:7},(_,i)=>progressDay(shiftDay(first,i),history.history,progress.counts,today));
+  const known=days.filter(day=>day.goal!==null&&progress.counts);
+  const reached=days.filter(day=>day.state==="met").length;
+  const maximum=Math.max(1,...days.map(day=>Math.max(day.count,day.goal||0)));
+  const total=days.reduce((sum,day)=>sum+day.count,0);
+  const ready=loaded&&history.status!=="loading"&&progress.status!=="loading";
   return (
     <figure className="weekly-goal" aria-label="Previous 7 days completion chart">
-      <figcaption className="weekly-goal-caption">
-        <h4>Previous 7 days</h4>
-        <span>{shortDate(days[0].date)} – {shortDate(days[6].date)}</span>
-      </figcaption>
-      {!loaded ? <p className="weekly-goal-note" role="status">Loading weekly progress…</p> : <>
-        <p className="weekly-goal-summary"><strong>{reached}/7</strong> days reached this target <span>· {total} {total === 1 ? "task" : "tasks"}</span></p>
-        <ol className="weekly-goal-bars">
-          {days.map(day => {
-            const met = day.count >= target;
-            const label = `${day.date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", year: "numeric" })}: ${day.count} completed, current goal ${target}, ${met ? "goal reached" : "below goal"}`;
-            return (
-              <li key={day.key} className={met ? "weekly-goal-day is-met" : "weekly-goal-day"} aria-label={label} title={label}>
-                <span className="weekly-goal-value" aria-hidden="true">{day.count}</span>
-                <span className="weekly-goal-track" aria-hidden="true">
-                  <span className="weekly-goal-bar" style={{ height: `${day.count / maximum * 100}%` }} />
-                  <span className="weekly-goal-target" style={{ bottom: `min(${target / maximum * 100}%, calc(100% - 1px))` }} />
-                </span>
-                <span className="weekly-goal-weekday" aria-hidden="true">{day.date.toLocaleDateString(undefined, { weekday: "short" })}</span>
-                <span className="weekly-goal-mark" aria-hidden="true">{met ? <Check size={13} /> : <Minus size={13} />}</span>
-              </li>
-            );
-          })}
-        </ol>
-        <div className="weekly-goal-legend" aria-hidden="true"><span><Check size={12} /> Target reached</span><span><i /> Current target: {target}/day</span></div>
-        <p className="weekly-goal-note">Compared with your current goal. Past goal changes are not recorded.</p>
+      <figcaption className="weekly-goal-caption"><h4>Previous 7 days</h4><span>{formatDay(first,{month:"short",day:"numeric"})} – {formatDay(last,{month:"short",day:"numeric"})}</span></figcaption>
+      {!ready?<p className="weekly-goal-note" role="status">Loading weekly progress…</p>:<>
+        <p className="weekly-goal-summary">{known.length?<><strong>{reached}/{known.length}</strong> recorded days reached their goal</>:"No recorded targets for these days"} <span>· {progress.counts?`${total} ${total===1?"task":"tasks"}`:"Progress unavailable"}</span></p>
+        <ol className="weekly-goal-bars">{days.map(day=>{
+          const label=`${formatDay(day.day,{weekday:"long",month:"short",day:"numeric",year:"numeric"})}: ${progress.counts?day.count:"unknown"} completed, ${day.goal===null?"target not recorded":`goal ${day.goal}`}, ${stateLabel(day.state)}`;
+          return <li key={day.day} className={`weekly-goal-day ${day.state==="met"?"is-met":""}`} aria-label={label} title={label}>
+            <span className="weekly-goal-value" aria-hidden="true">{progress.counts?day.count:"?"}</span>
+            <span className="weekly-goal-track" aria-hidden="true"><span className="weekly-goal-bar" style={{height:`${day.count/maximum*100}%`}}/>{day.goal!==null&&<span className="weekly-goal-target" style={{bottom:`min(${day.goal/maximum*100}%, calc(100% - 1px))`}}/>}</span>
+            <span className="weekly-goal-weekday" aria-hidden="true">{formatDay(day.day,{weekday:"short"})}</span>
+            <span className="weekly-goal-mark" aria-hidden="true">{day.state==="unknown"?"?":day.state==="met"?<Check size={13}/>:<Minus size={13}/>}</span>
+          </li>;
+        })}</ol>
+        <div className="weekly-goal-legend" aria-hidden="true"><span><Check size={12}/> Goal reached</span><span><i/> Goal saved for that day</span><span>? No recorded goal</span></div>
+        <p className="weekly-goal-note">Uses each day’s recorded goal. Earlier days without a saved target stay unknown.</p>
       </>}
+      <button type="button" className="goal-calendar-open" disabled={!ready} onClick={()=>setCalendarOpen(true)} aria-haspopup="dialog" aria-expanded={calendarOpen}><CalendarDays size={15}/> Open goal calendar</button>
+      <p className="weekly-goal-note">{history.status==="loading"?"Loading goal history…":history.status==="offline"||progress.status==="offline"?"Sync unavailable — cached data may be out of date.":user.isGuest?"History saved in this browser.":"History synced to your account."} · {history.timezone}</p>
+      {calendarOpen&&<GoalCalendar user={user} items={items} history={history.history} timezone={history.timezone} today={today} ready={loaded&&history.status!=="loading"} onClose={closeCalendar}/>}
     </figure>
   );
 }

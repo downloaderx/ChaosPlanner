@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   Plus,
   X,
@@ -33,11 +33,12 @@ import { supabase } from "./supabaseClient";
 import { ThemeSwitcher } from "./theme.jsx";
 import ProjectView from "./ProjectView.jsx";
 import TaskSearch from "./TaskSearch.jsx";
-import WeeklyGoalChart from "./WeeklyGoalChart.jsx";
+import { dayKey, deviceTimezone } from "./goalProgress";
 import { useCustomAudio } from "./useCustomAudio.js";
 import "./project-view.css";
 
 const ROTATIONS = [-2, 1.5, -1, 2, -1.5, 1, -2.5, 0.5];
+const WeeklyGoalChart = lazy(() => import("./WeeklyGoalChart.jsx"));
 const ACTIVE_CAP = 6;
 const ARCHIVE_LIMIT = 100;
 const PROJECT_TASK_PREVIEW_LIMIT = 5;
@@ -536,18 +537,6 @@ function summarizeSuggestionAnchor(text) {
   return `${normalized.slice(0, 69).trim()}...`;
 }
 
-function isFinishedToday(item) {
-  const finished = new Date(item.finishedAt);
-  if (!finished.getTime()) return false;
-
-  const today = new Date();
-  return (
-    finished.getFullYear() === today.getFullYear() &&
-    finished.getMonth() === today.getMonth() &&
-    finished.getDate() === today.getDate()
-  );
-}
-
 function formatTimer(seconds) {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -589,19 +578,6 @@ function getDailyGoalMilestones(goal) {
 function normalizeDailyGoalValue(value) {
   const goal = Number(value);
   return Number.isFinite(goal) && goal > 0 ? Math.max(1, Math.min(DAILY_GOAL_MAX, Math.round(goal))) : DAILY_GOAL_DEFAULT;
-}
-
-function readLocalDailyGoalSettings(userId) {
-  if (typeof window === "undefined") {
-    return { goal: DAILY_GOAL_DEFAULT, changedOn: "", hasStoredGoal: false };
-  }
-
-  const storedGoal = localStorage.getItem(`daily-goal-${userId}`);
-  return {
-    goal: normalizeDailyGoalValue(storedGoal),
-    changedOn: localStorage.getItem(`daily-goal-changed-on-${userId}`) || "",
-    hasStoredGoal: storedGoal !== null,
-  };
 }
 
 function getLocalDateKey(date = new Date()) {
@@ -796,6 +772,17 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     return localStorage.getItem(`daily-goal-changed-on-${user.id}`) || "";
   });
   const [settingsAvailable, setSettingsAvailable] = useState(true);
+  const [settingsLoaded, setSettingsLoaded] = useState(Boolean(user.isGuest));
+  const [dailyGoalSaving, setDailyGoalSaving] = useState(false);
+  const [goalTimezone, setGoalTimezone] = useState(deviceTimezone);
+  const [goalToday, setGoalToday] = useState(() => dayKey(new Date(), goalTimezone));
+  useEffect(() => {
+    const refresh = () => setGoalToday(dayKey(new Date(), goalTimezone));
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [goalTimezone]);
   const [goalCelebrationDismissed, setGoalCelebrationDismissed] = useState(false);
   const inputRef = useRef(null);
   const periodFocusRef = useRef(null);
@@ -812,20 +799,20 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
   const pomodoroVolumeRef = useRef(pomodoroVolume);
   const isGuest = Boolean(user.isGuest);
   const accountNotice = accountError || accountMessage;
-  const clearedToday = log.filter(isFinishedToday);
+  const clearedToday = log.filter(item => item.finishedAt && dayKey(item.finishedAt, goalTimezone) === goalToday);
   const archivedLog = log.slice(0, ARCHIVE_LIMIT);
   const dailyGoalProgress = Math.min(clearedToday.length, dailyGoal);
   const dailyGoalComplete = clearedToday.length >= dailyGoal;
   const dailyGoalPercent = Math.round((dailyGoalProgress / dailyGoal) * 100);
   const dailyGoalRank = getDailyGoalRank(clearedToday.length, dailyGoal);
   const dailyGoalMilestones = getDailyGoalMilestones(dailyGoal);
-  const dailyGoalLockedToday = dailyGoalChangedOn === getLocalDateKey();
+  const dailyGoalLockedToday = dailyGoalChangedOn === goalToday;
   const dailyGoalDraftNumber = dailyGoalDraft.trim() ? Number(dailyGoalDraft) : Number.NaN;
   const dailyGoalDraftValue = Number.isFinite(dailyGoalDraftNumber)
     ? Math.max(1, Math.min(DAILY_GOAL_MAX, Math.round(dailyGoalDraftNumber)))
     : dailyGoal;
   const dailyGoalDraftDirty = dailyGoalDraftValue !== dailyGoal;
-  const dailyGoalDraftCanSave = !dailyGoalLockedToday && dailyGoalDraftDirty;
+  const dailyGoalDraftCanSave = settingsLoaded && !dailyGoalSaving && !dailyGoalLockedToday && dailyGoalDraftDirty;
   const breakUnlocked = pomodoroMode === "break";
   const currentQuoteNote = quoteNotes.length ? quoteNotes[quoteIndex % quoteNotes.length] : null;
   const displayThoughts = liveTagSort ? sortByProjectThenText(thoughts) : thoughts;
@@ -1063,94 +1050,20 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
 
   const loadUserSettings = useCallback(async () => {
     if (isGuest) return;
-
-    let canSyncPeriodFocus = true;
-    let { data, error: settingsError } = await supabase
-      .from("user_settings")
-      .select("daily_goal,daily_goal_changed_on,period_focus_text,period_focus_months,period_focus_started_on,period_focus_change_count")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (settingsError) {
-      if (isMissingPeriodFocusSettings(settingsError)) {
-        canSyncPeriodFocus = false;
-        setPeriodFocusSyncAvailable(false);
-        const fallback = await supabase
-          .from("user_settings")
-          .select("daily_goal,daily_goal_changed_on")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        data = fallback.data;
-        settingsError = fallback.error;
-      }
-
-      if (isMissingUserSettings(settingsError)) {
-        setSettingsAvailable(false);
-        return;
-      }
-
-      if (settingsError) throw settingsError;
-    } else {
-      setPeriodFocusSyncAvailable(true);
-    }
-
+    const { data, error: settingsError } = await supabase.rpc("ensure_daily_goal_history", { p_timezone: deviceTimezone() });
+    if (settingsError) throw settingsError;
+    if (!data) throw new Error("Could not load your synced goal settings.");
     setSettingsAvailable(true);
-
-    if (data) {
-      const nextGoal = Number(data.daily_goal);
-      setDailyGoal(Number.isFinite(nextGoal) ? Math.max(1, Math.min(DAILY_GOAL_MAX, nextGoal)) : DAILY_GOAL_DEFAULT);
-      setDailyGoalChangedOn(data.daily_goal_changed_on || "");
-      if (canSyncPeriodFocus) {
-        const remoteFocus = focusFromSettingsRow(data);
-        setPeriodFocus(remoteFocus);
-        setPeriodFocusDraft(remoteFocus.text);
-        setPeriodFocusMonthsDraft(remoteFocus.months);
-        writeStoredPeriodFocus(user.id, remoteFocus);
-      }
-      return;
-    }
-
-    const settingsPayload = {
-      user_id: user.id,
-      daily_goal: DAILY_GOAL_DEFAULT,
-      daily_goal_changed_on: null,
-    };
-
-    if (canSyncPeriodFocus) {
-      settingsPayload.period_focus_text = null;
-      settingsPayload.period_focus_months = 3;
-      settingsPayload.period_focus_started_on = null;
-      settingsPayload.period_focus_change_count = 0;
-    }
-
-    const { error: insertError } = await supabase.from("user_settings").insert(settingsPayload);
-
-    if (insertError) {
-      if (isMissingPeriodFocusSettings(insertError)) {
-        setPeriodFocusSyncAvailable(false);
-        const fallbackInsert = await supabase.from("user_settings").insert({
-          user_id: user.id,
-          daily_goal: DAILY_GOAL_DEFAULT,
-          daily_goal_changed_on: null,
-        });
-        if (!fallbackInsert.error) {
-          setDailyGoal(DAILY_GOAL_DEFAULT);
-          setDailyGoalChangedOn("");
-          return;
-        }
-      }
-
-      if (isMissingUserSettings(insertError)) {
-        setSettingsAvailable(false);
-        return;
-      }
-      throw insertError;
-    }
-
-    setDailyGoal(DAILY_GOAL_DEFAULT);
-    setDailyGoalChangedOn("");
+    setPeriodFocusSyncAvailable(true);
+    setDailyGoal(normalizeDailyGoalValue(data.daily_goal));
+    setDailyGoalChangedOn(data.daily_goal_changed_on || "");
+    setGoalTimezone(data.goal_timezone || deviceTimezone());
+    const remoteFocus = focusFromSettingsRow(data);
+    setPeriodFocus(remoteFocus);
+    setPeriodFocusDraft(remoteFocus.text);
+    setPeriodFocusMonthsDraft(remoteFocus.months);
+    writeStoredPeriodFocus(user.id, remoteFocus);
   }, [isGuest, user.id]);
-
   function showUndoToast(message, onUndo) {
     if (undoTimerRef.current) {
       window.clearTimeout(undoTimerRef.current);
@@ -1356,25 +1269,6 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     [isGuest, user.id]
   );
 
-  const saveRemoteDailyGoalSettings = useCallback(
-    async (goal, changedOn) => {
-      if (isGuest) return;
-
-      const { error: settingsError } = await supabase.from("user_settings").upsert(
-        {
-          user_id: user.id,
-          daily_goal: goal,
-          daily_goal_changed_on: changedOn || null,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" }
-      );
-
-      if (settingsError) throw settingsError;
-    },
-    [isGuest, user.id]
-  );
-
   useEffect(() => {
     let cancelled = false;
 
@@ -1407,6 +1301,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
           setSettingsAvailable(false);
           setError(err.message || "Couldn't load your synced settings.");
         }
+      } finally {
+        if (!cancelled) setSettingsLoaded(true);
       }
     }
 
@@ -1706,22 +1602,10 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
       }
 
       if (cancelled || settingsError || !data) return;
+      setSettingsAvailable(true);
 
       const remoteGoal = normalizeDailyGoalValue(data.daily_goal);
       const remoteChangedOn = data.daily_goal_changed_on || "";
-      const localSettings = readLocalDailyGoalSettings(user.id);
-
-      if (localSettings.hasStoredGoal && localSettings.changedOn && localSettings.changedOn > remoteChangedOn) {
-        setDailyGoal(localSettings.goal);
-        setDailyGoalChangedOn(localSettings.changedOn);
-        try {
-          await saveRemoteDailyGoalSettings(localSettings.goal, localSettings.changedOn);
-        } catch (err) {
-          // Remote sync can wait; local goal is still applied.
-        }
-        return;
-      }
-
       setDailyGoal(remoteGoal);
       setDailyGoalChangedOn(remoteChangedOn);
 
@@ -1757,7 +1641,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
       window.removeEventListener("focus", refreshRemoteData);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [isGuest, loadItems, loadQuoteNotes, saveRemoteDailyGoalSettings, user.id]);
+  }, [isGuest, loadItems, loadQuoteNotes, user.id]);
 
   useEffect(() => {
     setDailyGoalDraft(String(dailyGoal));
@@ -1798,7 +1682,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     }
 
     if (!settingsAvailable) {
-      throw new Error("Run the user_settings SQL once to sync daily goal across devices.");
+      throw new Error("Goal sync is unavailable. Reconnect and refresh before changing the goal.");
     }
 
     const { error: settingsError } = await supabase.from("user_settings").upsert({
@@ -1811,7 +1695,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     if (settingsError) throw settingsError;
   }
 
-  function commitDailyGoal() {
+  async function commitDailyGoal() {
+    if (dailyGoalSaving || !settingsLoaded) return;
     if (dailyGoalLockedToday) {
       setDailyGoalDraft(String(dailyGoal));
       return;
@@ -1827,14 +1712,17 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
     setDailyGoalDraft(String(normalizedGoal));
     if (normalizedGoal === dailyGoal) return;
 
-    const changedOn = getLocalDateKey();
-    setDailyGoal(normalizedGoal);
-    setDailyGoalChangedOn(changedOn);
+    const changedOn = dayKey(new Date(), goalTimezone);
+    setDailyGoalSaving(true);
     setError(null);
-
-    saveDailyGoalSettings(normalizedGoal, changedOn).catch((err) => {
+    try {
+      await saveDailyGoalSettings(normalizedGoal, changedOn);
+      setDailyGoal(normalizedGoal);
+      setDailyGoalChangedOn(changedOn);
+    } catch (err) {
+      setDailyGoalDraft(String(dailyGoal));
       setError(err.message || "Couldn't save your daily goal.");
-    });
+    } finally { setDailyGoalSaving(false); }
   }
 
   function handleDailyGoalKeyDown(event) {
@@ -4150,7 +4038,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
                     value={dailyGoalDraft}
                     onChange={updateDailyGoalDraft}
                     onKeyDown={handleDailyGoalKeyDown}
-                    disabled={dailyGoalLockedToday}
+                    disabled={dailyGoalLockedToday || dailyGoalSaving || !settingsLoaded}
                     aria-label="Daily cleared goal"
                   />
                   <button
@@ -4190,7 +4078,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
               )}
 
               {!settingsAvailable && !isGuest && (
-                <p className="daily-goal-lock-note">Run the user_settings SQL once to sync this goal across devices.</p>
+                <p className="daily-goal-lock-note">Goal sync is unavailable. Reconnect and refresh to load your saved settings.</p>
               )}
 
               {goalInfoOpen && (
@@ -4243,7 +4131,9 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
               )}
             </div>
 
-            <WeeklyGoalChart items={log} goal={dailyGoal} loaded={loaded} />
+            <Suspense fallback={<p className="muted">Loading goal history…</p>}>
+              <WeeklyGoalChart key={`goal-history-${user.id}`} user={user} items={log} goal={dailyGoal} loaded={loaded && settingsLoaded} />
+            </Suspense>
 
             <div className="project-stats" aria-label="Project tag summary">
               <div className="project-stats-title-row">
