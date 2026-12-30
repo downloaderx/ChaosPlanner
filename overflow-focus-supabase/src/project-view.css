@@ -43,10 +43,10 @@
   .project-motivation-image { max-height: 180px; }
   .project-profile-form input:not([type="file"]), .project-profile-form textarea { font-size: 16px; }
 }
-.planner-view-toolbar { position: relative; z-index: 2; display: flex; width: min(1200px, calc(100% - 32px)); margin: 0 auto 16px; gap: 4px; }
+.planner-view-toolbar { position: relative; z-index: 2; display: flex; width: min(var(--planner-content-width), calc(100% - 48px)); margin: 0 auto 16px; gap: 4px; }
 .planner-view-toolbar button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .planner-view-toolbar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-contrast); }
-.task-search { position: relative; z-index: 1; width: min(1200px, calc(100% - 32px)); margin: 0 auto 20px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+.task-search { position: relative; z-index: 1; width: min(var(--planner-content-width), calc(100% - 48px)); margin: 0 auto 20px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
 .task-search-form { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .task-search-field { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
 .task-search-field > svg { flex: 0 0 18px; }
@@ -66,7 +66,7 @@
   .task-search-field { gap: 7px; }
   .task-search-field input { padding: 8px; }
 }
-.projects-workspace { position: relative; z-index: 1; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; width: min(1200px, calc(100% - 32px)); margin: 0 auto 40px; padding: 20px; background: var(--surface); color: var(--text); min-height: 420px; }
+.projects-workspace { position: relative; z-index: 1; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; width: min(var(--planner-content-width), calc(100% - 48px)); margin: 0 auto 40px; padding: 20px; background: var(--surface); color: var(--text); min-height: 420px; }
 .projects-workspace h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; letter-spacing: 0; }
 .projects-navigation { border-right: 1px solid var(--border); padding-right: 18px; min-width: 0; }
 .projects-navigation h2 { margin-bottom: 16px; font-size: 16px; }

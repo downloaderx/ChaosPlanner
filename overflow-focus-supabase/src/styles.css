@@ -2536,7 +2536,7 @@ input:disabled {
 }
 
 .quote-notes-strip {
-  width: min(1272px, calc(100% - 48px));
+  width: min(var(--planner-content-width), calc(100% - 48px));
   margin: 8px auto 10px;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -7747,6 +7747,10 @@ button.project-chip.editable:focus-visible {
   --planner-left-column: min(460px, calc((100vw - 108px) / 3 + 20px));
   --planner-main-column: min(440px, calc((100vw - 108px) / 3));
   --planner-gap: 20px;
+}
+
+/* The header strips and views share the same edges as the working columns. */
+.planner-shell {
   --planner-content-width: calc(
     var(--planner-left-column) + var(--planner-main-column) + var(--planner-main-column) + (var(--planner-gap) * 2)
   );
@@ -7874,6 +7878,7 @@ button.project-chip.editable:focus-visible {
   .planner-shell {
     --planner-left-column: min(460px, calc((100vw - 68px) / 2));
     --planner-main-column: var(--planner-left-column);
+    --planner-content-width: calc(var(--planner-left-column) * 2 + var(--planner-gap));
   }
 
   .planner-header,
@@ -9219,6 +9224,7 @@ button.project-chip.editable:focus-visible {
 /* Final mobile breathing room: let visual themes show around the working panels. */
 @media (max-width: 640px) {
   .planner-shell {
+    --planner-content-width: min(360px, calc(100vw - 48px));
     background-size: auto 100%, cover !important;
   }
 
