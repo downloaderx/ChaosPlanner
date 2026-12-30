@@ -28,18 +28,18 @@ export default function WeeklyGoalChart({ user, items, goal, loaded }) {
     <figure className="weekly-goal" aria-label="Previous 7 days completion chart">
       <figcaption className="weekly-goal-caption"><h4>Previous 7 days</h4><span>{formatDay(first,{month:"short",day:"numeric"})} – {formatDay(last,{month:"short",day:"numeric"})}</span></figcaption>
       {!ready?<p className="weekly-goal-note" role="status">Loading weekly progress…</p>:<>
-        <p className="weekly-goal-summary">{known.length?<><strong>{reached}/{known.length}</strong> recorded days reached their goal</>:"No recorded targets for these days"} <span>· {progress.counts?`${total} ${total===1?"task":"tasks"}`:"Progress unavailable"}</span></p>
+        <p className="weekly-goal-summary">{known.length>0&&<><strong>{reached}/{known.length}</strong> recorded days reached their goal · </>}<span>{progress.counts?`${total} completed ${total===1?"task":"tasks"}`:"Progress unavailable"}</span></p>
         <ol className="weekly-goal-bars">{days.map(day=>{
           const label=`${formatDay(day.day,{weekday:"long",month:"short",day:"numeric",year:"numeric"})}: ${progress.counts?day.count:"unknown"} completed, ${day.goal===null?"target not recorded":`goal ${day.goal}`}, ${stateLabel(day.state)}`;
           return <li key={day.day} className={`weekly-goal-day ${day.state==="met"?"is-met":""}`} aria-label={label} title={label}>
-            <span className="weekly-goal-value" aria-hidden="true">{progress.counts?day.count:"?"}</span>
+            <span className="weekly-goal-value" aria-hidden="true">{progress.counts?day.count:"—"}</span>
             <span className="weekly-goal-track" aria-hidden="true"><span className="weekly-goal-bar" style={{height:`${day.count/maximum*100}%`}}/>{day.goal!==null&&<span className="weekly-goal-target" style={{bottom:`min(${day.goal/maximum*100}%, calc(100% - 1px))`}}/>}</span>
             <span className="weekly-goal-weekday" aria-hidden="true">{formatDay(day.day,{weekday:"short"})}</span>
-            <span className="weekly-goal-mark" aria-hidden="true">{day.state==="unknown"?"?":day.state==="met"?<Check size={13}/>:<Minus size={13}/>}</span>
+            <span className="weekly-goal-mark" aria-hidden="true">{day.state==="unknown"?null:day.state==="met"?<Check size={13}/>:<Minus size={13}/>}</span>
           </li>;
         })}</ol>
-        <div className="weekly-goal-legend" aria-hidden="true"><span><Check size={12}/> Goal reached</span><span><i/> Goal saved for that day</span><span>? No recorded goal</span></div>
-        <p className="weekly-goal-note">Uses each day’s recorded goal. Earlier days without a saved target stay unknown.</p>
+        <div className="weekly-goal-legend" aria-hidden="true"><span><Check size={12}/> Goal reached</span><span><i/> Goal saved for that day</span></div>
+        <p className="weekly-goal-note">Uses each day’s recorded goal. Days without a saved target show completed-task counts only.</p>
       </>}
       <button type="button" className="goal-calendar-open" disabled={!ready} onClick={()=>setCalendarOpen(true)} aria-haspopup="dialog" aria-expanded={calendarOpen}><CalendarDays size={15}/> Open goal calendar</button>
       <p className="weekly-goal-note">{history.status==="loading"?"Loading goal history…":history.status==="storage-error"?"History could not be saved in this browser. Free some storage and try again.":history.status==="offline"||progress.status==="offline"?"Sync unavailable — cached data may be out of date.":user.isGuest?"History saved in this browser.":"History synced to your account."} · {history.timezone}</p>
