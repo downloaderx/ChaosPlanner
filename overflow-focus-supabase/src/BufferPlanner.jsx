@@ -652,6 +652,18 @@ function getPeriodFocusTiming(focus) {
   };
 }
 
+function readPomodoroAudioState(userId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`pomodoro-audio-state-${userId}`));
+    if (saved?.version === 1) return {
+      enabled: saved.enabled !== false,
+      source: typeof saved.source === "string" ? saved.source : "default",
+      position: Number.isFinite(saved.position) && saved.position >= 0 ? saved.position : 0,
+    };
+  } catch { /* Storage can be unavailable. */ }
+  return { enabled: true, source: "default", position: 0 };
+}
+
 function getInitialPomodoroState(userId) {
   const fallback = {
     mode: "focus",
@@ -760,8 +772,9 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   const [pomodoroSeconds, setPomodoroSeconds] = useState(initialPomodoro.seconds);
   const [pomodoroRunning, setPomodoroRunning] = useState(initialPomodoro.running);
   const [pomodoroHelpOpen, setPomodoroHelpOpen] = useState(false);
-  const [pomodoroMusicEnabled, setPomodoroMusicEnabled] = useState(true);
-  const [pomodoroReloadNotice, setPomodoroReloadNotice] = useState(initialPomodoro.resumedAfterReload);
+  const [initialAudio] = useState(() => readPomodoroAudioState(user.id));
+  const [pomodoroMusicEnabled, setPomodoroMusicEnabled] = useState(initialAudio.enabled);
+  const [pomodoroReloadNotice, setPomodoroReloadNotice] = useState(initialPomodoro.resumedAfterReload && initialAudio.enabled);
   const [pomodoroAudioNotice, setPomodoroAudioNotice] = useState("");
   const customAudio = useCustomAudio(user.id, Boolean(user.isGuest));
   const customAudioInputRef = useRef(null);
@@ -819,6 +832,10 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   const trashDialogRef = useRef(null);
   const undoTimerRef = useRef(null);
   const pomodoroAudioRef = useRef(null);
+  const audioRestoreRef = useRef(initialAudio);
+  const audioSourceKeyRef = useRef(null);
+  const audioSeekRef = useRef(null);
+  const persistAudioRef = useRef(() => {});
   const pomodoroAudioContextRef = useRef(null);
   const pomodoroAudioGainRef = useRef(null);
   const pomodoroAudioSourceRef = useRef(null);
@@ -1516,7 +1533,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   }, [focus, loaded, pomodoroMode]);
 
   useEffect(() => {
-    if (!pomodoroRunning || customAudio.loading) return;
+    if (!loaded || !focus || !pomodoroRunning || customAudio.loading) return;
 
     if (pomodoroMusicEnabled) {
       startPomodoroMusic().then((started) => {
@@ -1528,7 +1545,34 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     }
 
     stopPomodoroMusic();
-  }, [pomodoroMusicEnabled, pomodoroRunning, customAudio.url, customAudio.loading]);
+  }, [loaded, focus?.id, pomodoroMusicEnabled, pomodoroRunning, customAudio.url, customAudio.loading]);
+
+  persistAudioRef.current = () => {
+    if (customAudio.loading) return;
+    const pending = audioRestoreRef.current;
+    const audio = pomodoroAudioRef.current;
+    const position = pending?.source === customAudio.sourceKey ? pending.position
+      : audioSourceKeyRef.current === customAudio.sourceKey ? audio?.currentTime || 0 : 0;
+    try {
+      localStorage.setItem(`pomodoro-audio-state-${user.id}`, JSON.stringify({
+        version: 1, enabled: pomodoroMusicEnabledRef.current, source: customAudio.sourceKey, position,
+      }));
+    } catch { /* Playback still works without storage. */ }
+  };
+
+  useEffect(() => {
+    const save = () => persistAudioRef.current();
+    save();
+    const timer = setInterval(save, 1000);
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", save);
+    return () => {
+      save();
+      clearInterval(timer);
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", save);
+    };
+  }, [customAudio.loading, customAudio.sourceKey, pomodoroMusicEnabled, user.id]);
 
   useEffect(() => {
     if (!pomodoroRunning) stopPomodoroMusic();
@@ -1548,11 +1592,13 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
       window.removeEventListener("pointerdown", resume, { capture: true });
       window.removeEventListener("keydown", resume, { capture: true });
     };
-  }, [pomodoroMusicEnabled, pomodoroReloadNotice, pomodoroRunning]);
+  }, [pomodoroMusicEnabled, pomodoroReloadNotice, pomodoroRunning, focus?.id, customAudio.loading, customAudio.url]);
 
   useEffect(() => () => {
+    persistAudioRef.current();
     stopPomodoroMusic();
     if (pomodoroAudioRef.current) {
+      if (audioSeekRef.current) pomodoroAudioRef.current.removeEventListener("loadedmetadata", audioSeekRef.current);
       pomodoroAudioRef.current.removeAttribute("src");
       pomodoroAudioRef.current.load();
       pomodoroAudioRef.current = null;
@@ -1884,16 +1930,28 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     const source = new URL(customAudio.url || POMODORO_AUDIO_SRC, window.location.href).href;
     if (audio.src !== source) {
       audio.pause();
+      if (audioSeekRef.current) audio.removeEventListener("loadedmetadata", audioSeekRef.current);
+      audioSourceKeyRef.current = customAudio.sourceKey;
+      const restore = audioRestoreRef.current;
+      if (restore?.source !== customAudio.sourceKey) audioRestoreRef.current = null;
+      const seek = () => {
+        if (audioRestoreRef.current?.source !== customAudio.sourceKey) return;
+        try {
+          const position = audioRestoreRef.current.position;
+          audio.currentTime = Number.isFinite(audio.duration) && audio.duration > 0 ? position % audio.duration : position;
+          audioRestoreRef.current = null;
+        } catch { /* Keep the saved position until metadata is ready. */ }
+      };
+      audioSeekRef.current = seek;
+      audio.addEventListener("loadedmetadata", seek, { once: true });
       audio.src = source;
     }
     await connectPomodoroAudioOutput(audio);
 
     if (pomodoroAudioContextRef.current?.state === "suspended") {
-      try {
-        await pomodoroAudioContextRef.current.resume();
-      } catch (err) {
-        // Mobile browsers may still require another direct tap.
-      }
+      // A blocked resume can stay pending until a gesture; still attempt play
+      // now so autoplay rejection can show the retry notice immediately.
+      pomodoroAudioContextRef.current.resume().catch(() => {});
     }
 
     applyPomodoroVolume(pomodoroVolumeRef.current);
@@ -1914,6 +1972,11 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     }
 
     if (startToken !== audioStartTokenRef.current) return false;
+
+    if (pomodoroAudioContextRef.current?.state === "suspended") {
+      audio.pause();
+      return false;
+    }
 
     if (!pomodoroMusicEnabledRef.current || !pomodoroRunningRef.current) {
       audio.pause();
@@ -4012,7 +4075,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                 {pomodoroAudioNotice && <p className="pomodoro-audio-notice" role="status">{pomodoroAudioNotice}</p>}
 
                 {pomodoroReloadNotice && pomodoroRunning && pomodoroMusicEnabled && (
-                  <p className="pomodoro-audio-notice">Music could not start automatically. Tap the music button to retry, or choose another audio file.</p>
+                  <p className="pomodoro-audio-notice">Your timer is running. Tap anywhere to resume music if your browser blocked automatic playback.</p>
                 )}
               </div>
             </div>

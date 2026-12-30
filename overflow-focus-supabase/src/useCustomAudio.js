@@ -75,6 +75,7 @@ async function validateAudio(file) {
 export function useCustomAudio(userId, isGuest = userId === "guest") {
   const [track, setTrack] = useState(null);
   const [url, setUrl] = useState("");
+  const [sourceKey, setSourceKey] = useState("default");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -194,9 +195,10 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
   }, [userId, isGuest]);
 
   useEffect(() => {
-    if (!track) { setUrl(""); return; }
+    if (!track) { setUrl(""); setSourceKey("default"); return; }
     const objectUrl = URL.createObjectURL(track.file);
     setUrl(objectUrl);
+    setSourceKey(track.cloudPath || `local:${track.name}:${track.file.size}:${track.file.lastModified || 0}`);
     return () => URL.revokeObjectURL(objectUrl);
   }, [track]);
 
@@ -236,5 +238,5 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
     : status === "synced" ? (track ? "Synced to your account. Available on PC and mobile." : "Default music synced to your account. Audio files up to 50 MB.")
     : status === "offline" ? "Account sync unavailable. Using audio saved on this device; reconnect to sync."
     : status === "syncing" ? "Syncing audio to your account…" : "Loading your account audio…";
-  return { url, name: track?.name || "", loading: loading || Boolean(track && !url), saving, error, status, storageLabel, upload: change, remove: () => change(null) };
+  return { url, sourceKey, name: track?.name || "", loading: loading || Boolean(track && !url), saving, error, status, storageLabel, upload: change, remove: () => change(null) };
 }
