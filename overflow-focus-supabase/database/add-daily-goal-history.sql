@@ -84,6 +84,7 @@ begin
  tz:=coalesce(tz,'UTC');
  return query select (i.finished_at at time zone tz)::date,count(*)::int from public.items i
  where i.user_id=auth.uid() and i.column='log' and i.deleted_at is null
+ and not starts_with(coalesce(i.text,''),'[[quote-note]]')
  and i.finished_at >= (p_from::timestamp at time zone tz)
  and i.finished_at < ((p_to+1)::timestamp at time zone tz)
  group by 1;

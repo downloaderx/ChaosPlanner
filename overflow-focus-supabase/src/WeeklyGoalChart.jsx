@@ -42,7 +42,7 @@ export default function WeeklyGoalChart({ user, items, goal, loaded }) {
         <p className="weekly-goal-note">Uses each day’s recorded goal. Earlier days without a saved target stay unknown.</p>
       </>}
       <button type="button" className="goal-calendar-open" disabled={!ready} onClick={()=>setCalendarOpen(true)} aria-haspopup="dialog" aria-expanded={calendarOpen}><CalendarDays size={15}/> Open goal calendar</button>
-      <p className="weekly-goal-note">{history.status==="loading"?"Loading goal history…":history.status==="offline"||progress.status==="offline"?"Sync unavailable — cached data may be out of date.":user.isGuest?"History saved in this browser.":"History synced to your account."} · {history.timezone}</p>
+      <p className="weekly-goal-note">{history.status==="loading"?"Loading goal history…":history.status==="storage-error"?"History could not be saved in this browser. Free some storage and try again.":history.status==="offline"||progress.status==="offline"?"Sync unavailable — cached data may be out of date.":user.isGuest?"History saved in this browser.":"History synced to your account."} · {history.timezone}</p>
       {calendarOpen&&<GoalCalendar user={user} items={items} history={history.history} timezone={history.timezone} today={today} ready={loaded&&history.status!=="loading"} onClose={closeCalendar}/>}
     </figure>
   );

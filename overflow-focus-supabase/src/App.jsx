@@ -111,7 +111,7 @@ export default function App() {
           onOpenPlanner={() => setShowHome(false)} />
       )}
       <div hidden={showHome}>
-        <BufferPlanner user={session?.user || GUEST_USER} theme={theme} onThemeChange={setTheme}
+        <BufferPlanner key={session?.user?.id || GUEST_USER.id} user={session?.user || GUEST_USER} theme={theme} onThemeChange={setTheme}
           onExitGuest={exitGuestMode} onNavigateHome={() => setShowHome(true)} />
       </div>
     </>

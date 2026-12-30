@@ -30,6 +30,7 @@ import {
   Upload,
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
+import { loadAccountItems } from "./loadAccountItems";
 import { ThemeSwitcher } from "./theme.jsx";
 import ProjectView from "./ProjectView.jsx";
 import TaskSearch from "./TaskSearch.jsx";
@@ -1181,20 +1182,14 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
         return;
       }
 
-      let { data, error: loadError } = await supabase
-        .from("items")
-        .select("id,user_id,column,text,project_tag,image_url,image_alt,started_at,finished_at,deleted_at")
-        .eq("user_id", user.id)
-        .order("started_at", { ascending: false });
+      let { data, error: loadError } = await loadAccountItems(supabase, user.id,
+        "id,user_id,column,text,project_tag,image_url,image_alt,started_at,finished_at,deleted_at");
 
       if (loadError && isMissingItemImageColumns(loadError)) {
         setItemImagesAvailable(false);
 
-        const fallback = await supabase
-          .from("items")
-          .select("id,user_id,column,text,project_tag,started_at,finished_at,deleted_at")
-          .eq("user_id", user.id)
-          .order("started_at", { ascending: false });
+        const fallback = await loadAccountItems(supabase, user.id,
+          "id,user_id,column,text,project_tag,started_at,finished_at,deleted_at");
 
         data = fallback.data;
         loadError = fallback.error;
@@ -1205,11 +1200,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
       if (loadError && isMissingDeletedAtColumn(loadError)) {
         setTrashAvailable(false);
 
-        const fallback = await supabase
-          .from("items")
-          .select("id,user_id,column,text,project_tag,started_at,finished_at")
-          .eq("user_id", user.id)
-          .order("started_at", { ascending: false });
+        const fallback = await loadAccountItems(supabase, user.id,
+          "id,user_id,column,text,project_tag,started_at,finished_at");
 
         data = fallback.data;
         loadError = fallback.error;
@@ -1220,11 +1212,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest,
       if (loadError && isMissingProjectTagColumn(loadError)) {
         setProjectTagAvailable(false);
 
-        const fallback = await supabase
-          .from("items")
-          .select("id,user_id,column,text,started_at,finished_at")
-          .eq("user_id", user.id)
-          .order("started_at", { ascending: false });
+        const fallback = await loadAccountItems(supabase, user.id,
+          "id,user_id,column,text,started_at,finished_at");
 
         data = fallback.data;
         loadError = fallback.error;

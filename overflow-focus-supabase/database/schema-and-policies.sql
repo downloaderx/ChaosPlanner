@@ -267,6 +267,7 @@ begin
  tz:=coalesce(tz,'UTC');
  return query select (i.finished_at at time zone tz)::date,count(*)::int from public.items i
  where i.user_id=auth.uid() and i.column='log' and i.deleted_at is null
+ and not starts_with(coalesce(i.text,''),'[[quote-note]]')
  and i.finished_at >= (p_from::timestamp at time zone tz)
  and i.finished_at < ((p_to+1)::timestamp at time zone tz)
  group by 1;
@@ -277,4 +278,18 @@ revoke all on function public.goal_day_counts(date,date) from public,anon,authen
 grant execute on function public.ensure_daily_goal_history(text) to authenticated;
 grant execute on function public.goal_day_counts(date,date) to authenticated;
 create index if not exists items_goal_finished_idx on public.items(user_id,finished_at) where "column"='log' and deleted_at is null;
+notify pgrst,'reload schema';
+
+-- Keep task ownership rules while avoiding per-row auth lookups and excess grants.
+revoke all on public.items from public, anon, authenticated;
+grant select,insert,update,delete on public.items to authenticated;
+alter policy "Users can view their own items" on public.items to authenticated using ((select auth.uid())=user_id);
+alter policy "Users can insert their own items" on public.items to authenticated with check ((select auth.uid())=user_id);
+alter policy "Users can update their own items" on public.items to authenticated using ((select auth.uid())=user_id) with check ((select auth.uid())=user_id);
+alter policy "Users can delete their own items" on public.items to authenticated using ((select auth.uid())=user_id);
+do $$ begin
+ if to_regprocedure('public.rls_auto_enable()') is not null then
+  revoke execute on function public.rls_auto_enable() from public,anon,authenticated;
+ end if;
+end $$;
 notify pgrst,'reload schema';

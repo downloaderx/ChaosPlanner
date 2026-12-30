@@ -3,7 +3,7 @@ import { supabase } from "./supabaseClient";
 import { dayKey, deviceTimezone } from "./goalProgress";
 
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; } };
-const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Cloud data remains available. */ } };
+const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 export async function goalRequest(query) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
@@ -13,7 +13,7 @@ export async function goalRequest(query) {
 function sanitize(value) {
   let timezone = value?.timezone || deviceTimezone();
   try { dayKey(new Date(), timezone); } catch { timezone = deviceTimezone(); }
-  const history = (Array.isArray(value?.history) ? value.history : []).filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row.effective_on) && Number.isInteger(row.goal) && row.goal >= 1 && row.goal <= 20).sort((a,b) => a.effective_on.localeCompare(b.effective_on));
+  const history = (Array.isArray(value?.history) ? value.history : []).filter(row => row && typeof row === "object" && /^\d{4}-\d{2}-\d{2}$/.test(row.effective_on) && Number.isInteger(row.goal) && row.goal >= 1 && row.goal <= 20).sort((a,b) => a.effective_on.localeCompare(b.effective_on));
   return { timezone, history };
 }
 
@@ -36,7 +36,7 @@ export function useGoalHistory(user, goal, ready) {
           if (current.history.at(-1)?.goal !== goal) {
             current.history = [...current.history.filter(row => row.effective_on !== today), { effective_on: today, goal }].sort((a,b) => a.effective_on.localeCompare(b.effective_on));
           }
-          if (!cancelled) { write(key, current); setData(current); setStatus("local"); }
+          if (!cancelled) { const saved = write(key, current); setData(current); setStatus(saved ? "local" : "storage-error"); }
           return;
         }
         const settings = await goalRequest(supabase.rpc("ensure_daily_goal_history", { p_timezone: deviceTimezone() }));
