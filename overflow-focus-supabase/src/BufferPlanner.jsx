@@ -3226,7 +3226,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
           <div className="panel-title-row">
             <div className="panel-title-copy">
               <h2 className="hand-title">whatever just crossed my mind</h2>
-              <p>Fresh brain-noise goes here. Tap play to focus it in The One Thing, or arrow it to Later.</p>
+              <p>Fresh brain-noise goes here. Check off a finished task here, tap play to focus, or arrow it to Later.</p>
             </div>
             <span className="live-count">{thoughts.length}/{ACTIVE_CAP} live</span>
           </div>
@@ -3614,6 +3614,9 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                 </p>
               )}
 
+              <p className="focus-optional-note">
+                <strong>Timer &amp; music are optional.</strong> You can complete tasks directly in Live or Later.
+              </p>
               <div className="pomodoro-widget" aria-label="Pomodoro timer">
                 <div className="pomodoro-row">
                   <div className="pomodoro-player-controls">
@@ -3677,7 +3680,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                   {pomodoroHelpOpen && (
                     <div className="pomodoro-help" role="note">
                       <span>
-                        Work on one thing for 25 minutes. The 5 minute break unlocks when the timer reaches 0 or when
+                        Use the timer and music only if they help. You can finish tasks without either.
+                        If you use the timer, the 5 minute break unlocks when it reaches 0 or when
                         you mark The One Thing done.
                       </span>
                       <button

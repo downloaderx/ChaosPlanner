@@ -3847,6 +3847,18 @@ button.project-chip.editable:focus-visible {
   line-height: 1.32;
 }
 
+.focus-optional-note {
+  margin: 16px 0 10px;
+  color: var(--focus-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.focus-optional-note strong {
+  color: var(--focus-text);
+}
+
 .focus-empty {
   font-size: 15px;
   color: var(--focus-soft);
