@@ -5,6 +5,38 @@ const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 const AUDIO_BUCKET = "focus-audio";
 const AUDIO_FIELDS = "user_id,file_path,original_name,file_size,mime_type,updated_at";
 
+async function readLibrary(userId) {
+  const tracks = [];
+  for (let offset = 0; ; ) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const { data, error, count } = await supabase.from("user_audio_tracks")
+        .select("file_path,original_name,file_size,mime_type,created_at", { count: "exact" })
+        .eq("user_id", userId).order("created_at", { ascending: false }).order("file_path")
+        .range(offset, offset + 499).abortSignal(controller.signal);
+      if (error) throw error;
+      tracks.push(...(data || []).map(row => ({ ...row, id: row.file_path, name: row.original_name })));
+      offset += data?.length || 0;
+      if (!data?.length || (count != null ? offset >= count : data.length < 500)) return tracks;
+    } finally { clearTimeout(timer); }
+  }
+}
+
+function localLibrary(value) {
+  if (Array.isArray(value?.library)) return value.library;
+  if (!(value?.file instanceof Blob)) return [];
+  return [{ id: value.cloudPath || `local:${value.name}:${value.file.size}:${value.file.lastModified || 0}`, name: value.name, file: value.file }];
+}
+
+function sameLibrary(previous, next) {
+  return previous.length === next.length && previous.every((item, index) => {
+    const other = next[index];
+    return item.id === other.id && item.name === other.name && item.file === other.file
+      && item.file_size === other.file_size && item.mime_type === other.mime_type && item.created_at === other.created_at;
+  });
+}
+
 async function readRemote(userId) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
@@ -74,6 +106,7 @@ async function validateAudio(file) {
 
 export function useCustomAudio(userId, isGuest = userId === "guest") {
   const [track, setTrack] = useState(null);
+  const [tracks, setTracks] = useState([]);
   const [url, setUrl] = useState("");
   const [sourceKey, setSourceKey] = useState("default");
   const [loading, setLoading] = useState(true);
@@ -85,26 +118,39 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
   const cache = useRef(null);
   const syncing = useRef(null);
 
-  async function cacheTrack(next) {
+  async function cacheTrack(next, persist = true) {
+    const previous = cache.current;
+    if (previous?.file === next.file && previous?.cloudPath === next.cloudPath
+      && previous?.id === next.id && previous?.name === next.name
+      && sameLibrary(previous?.library || [], next.library || [])) return;
     cache.current = next;
-    setTrack(next?.file instanceof Blob ? next : null);
+    setTracks(previous => sameLibrary(previous, next?.library || []) ? previous : next?.library || []);
+    setTrack(previous => {
+      if (!(next?.file instanceof Blob)) return null;
+      return previous?.file === next.file && previous?.cloudPath === next.cloudPath
+        && previous?.id === next.id && previous?.name === next.name ? previous : next;
+    });
     // Account audio is safely stored in Supabase even if the device cache is full.
-    await audioStore(userId, "put", next).catch(() => {});
+    if (persist) await audioStore(userId, "put", next).catch(() => {});
   }
 
-  async function selectRemote(row, currentGeneration) {
+  async function selectRemote(row, currentGeneration, library) {
     if (currentGeneration !== generation.current) return;
     if (!row?.file_path) {
-      await cacheTrack({ file: null, name: "", synced: true, cloudPath: null });
+      await cacheTrack({ file: null, name: "", synced: true, cloudPath: null, library });
       return;
     }
-    if (cache.current?.cloudPath === row.file_path && cache.current.file instanceof Blob) return;
-    const file = await downloadAudio(row.file_path);
+    // Include a selection written by an older client even before its next library refresh.
+    if (!library.some(item => item.id === row.file_path)) {
+      library = [{ ...row, id: row.file_path, name: row.original_name }, ...library];
+    }
+    const file = cache.current?.cloudPath === row.file_path && cache.current.file instanceof Blob
+      ? cache.current.file : await downloadAudio(row.file_path);
     if (currentGeneration !== generation.current) return;
-    await cacheTrack({ file, name: row.original_name, cloudPath: row.file_path, synced: true });
+    await cacheTrack({ file, name: row.original_name, cloudPath: row.file_path, synced: true, library });
   }
 
-  async function saveRemote(file, name, previous, currentGeneration, onlyIfMissing = false) {
+  async function saveRemote(file, name, currentGeneration, onlyIfMissing = false) {
     let path = null;
     if (file) {
       const extension = name.split(".").pop().toLowerCase();
@@ -116,23 +162,29 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
     }
     if (currentGeneration !== generation.current) return;
     const row = { user_id: userId, file_path: path, original_name: file ? name.slice(0, 255) : "", file_size: file?.size || null, mime_type: file?.type?.slice(0, 120) || "", updated_at: new Date().toISOString() };
+    if (path) {
+      const { error: libraryError } = await supabase.from("user_audio_tracks").insert({
+        user_id: userId, file_path: path, original_name: row.original_name,
+        file_size: row.file_size, mime_type: row.mime_type,
+      });
+      if (libraryError) throw new Error("Could not save this track to your playlist. Your previous audio is unchanged. Try again.");
+    }
+    if (currentGeneration !== generation.current) return;
     const table = supabase.from("user_audio_settings");
     const { error: saveError } = await (onlyIfMissing ? table.insert(row) : table.upsert(row, { onConflict: "user_id" }));
     if (saveError) {
       if (onlyIfMissing && saveError.code === "23505") {
         // Another device already chose audio. Its selection takes precedence over a legacy device cache.
-        if (path) await supabase.storage.from(AUDIO_BUCKET).remove([path]).catch(() => {});
-        await selectRemote(await readRemote(userId), currentGeneration);
+        await selectRemote(await readRemote(userId), currentGeneration, await readLibrary(userId));
         return;
       }
       // Do not delete the new object on an ambiguous network error: the metadata write may have succeeded.
       throw new Error("Could not save your account audio selection. Your previous audio is unchanged on this device. Try again.");
     }
     if (currentGeneration !== generation.current) return;
-    await cacheTrack({ file, name: row.original_name, cloudPath: path, synced: true });
-    if (previous?.file_path && previous.file_path !== path) {
-      await supabase.storage.from(AUDIO_BUCKET).remove([previous.file_path]).catch(() => {});
-    }
+    const library = await readLibrary(userId);
+    if (currentGeneration !== generation.current) return;
+    await cacheTrack({ file, name: row.original_name, cloudPath: path, synced: true, library });
   }
 
   useEffect(() => {
@@ -141,18 +193,19 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
     busy.current = false;
     syncing.current = null;
     cache.current = null;
-    setTrack(null); setLoading(true); setSaving(false); setError("");
+    setTrack(null); setTracks([]); setLoading(true); setSaving(false); setError("");
     setStatus(isGuest ? "local" : "loading");
 
     async function syncRemote() {
       try {
         const row = await readRemote(userId);
+        const library = await readLibrary(userId);
         if (cancelled) return;
         if (!row && cache.current?.file instanceof Blob && !cache.current.synced) {
           setStatus("syncing");
-          await saveRemote(cache.current.file, cache.current.name, null, currentGeneration, true);
+          await saveRemote(cache.current.file, cache.current.name, currentGeneration, true);
         } else {
-          await selectRemote(row, currentGeneration);
+          await selectRemote(row, currentGeneration, library);
         }
         if (!cancelled) setStatus("synced");
       } catch {
@@ -169,8 +222,13 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
       try {
         const local = await audioStore(userId, "get");
         if (cancelled) return;
-        cache.current = local || null;
-        if (local?.file instanceof Blob) setTrack(local);
+        if (local) {
+          const library = localLibrary(local);
+          const selected = local.file instanceof Blob ? library.find(item => item.file === local.file || item.id === local.cloudPath) : null;
+          cache.current = { ...local, id: local.id || selected?.id, library };
+          setTracks(library);
+          if (local.file instanceof Blob) setTrack(cache.current);
+        }
       } catch {
         if (!cancelled && isGuest) setError("Saved audio could not be loaded. You can try uploading it again.");
       }
@@ -198,7 +256,7 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
     if (!track) { setUrl(""); setSourceKey("default"); return; }
     const objectUrl = URL.createObjectURL(track.file);
     setUrl(objectUrl);
-    setSourceKey(track.cloudPath || `local:${track.name}:${track.file.size}:${track.file.lastModified || 0}`);
+    setSourceKey(track.cloudPath || track.id || `local:${track.name}:${track.file.size}:${track.file.lastModified || 0}`);
     return () => URL.revokeObjectURL(objectUrl);
   }, [track]);
 
@@ -212,15 +270,15 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
       await syncing.current;
       if (currentGeneration !== generation.current) return;
       if (isGuest) {
-        const next = file ? { file, name: file.name } : null;
-        await audioStore(userId, file ? "put" : "delete", next);
-        if (currentGeneration === generation.current) { cache.current = next; setTrack(next); }
+        const library = localLibrary(cache.current);
+        const added = file ? { id: `local:${crypto.randomUUID()}`, file, name: file.name } : null;
+        const next = { ...(added || { file: null, name: "" }), library: added ? [added, ...library] : library };
+        await audioStore(userId, "put", next);
+        if (currentGeneration === generation.current) await cacheTrack(next, false);
       } else {
         accountChangeStarted = true;
-        const previous = await readRemote(userId);
-        if (currentGeneration !== generation.current) return;
         setStatus("syncing");
-        await saveRemote(file, file?.name || "", previous, currentGeneration);
+        await saveRemote(file, file?.name || "", currentGeneration);
         if (currentGeneration === generation.current) setStatus("synced");
       }
     } catch (err) {
@@ -233,10 +291,50 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
     }
   }
 
+  async function select(id) {
+    if (busy.current || loading) return;
+    const currentGeneration = generation.current;
+    busy.current = true; setSaving(true); setError("");
+    try {
+      await syncing.current;
+      if (currentGeneration !== generation.current) return;
+      if (isGuest) {
+        const library = localLibrary(cache.current);
+        const selected = id === "default" ? null : library.find(item => item.id === id);
+        if (id !== "default" && !(selected?.file instanceof Blob)) throw new Error("This track is unavailable on this device.");
+        const next = { ...(selected || { file: null, name: "" }), library };
+        await audioStore(userId, "put", next);
+        if (currentGeneration === generation.current) await cacheTrack(next, false);
+      } else {
+        const library = await readLibrary(userId);
+        const selected = id === "default" ? null : library.find(item => item.id === id);
+        if (id !== "default" && !selected) throw new Error("This track is no longer available. Refresh your playlist.");
+        const file = selected ? (cache.current?.cloudPath === id && cache.current.file instanceof Blob
+          ? cache.current.file : await downloadAudio(id)) : null;
+        if (currentGeneration !== generation.current) return;
+        const row = { user_id: userId, file_path: selected?.id || null, original_name: selected?.name || "",
+          file_size: selected?.file_size || null, mime_type: selected?.mime_type || "", updated_at: new Date().toISOString() };
+        const { error: saveError } = await supabase.from("user_audio_settings").upsert(row, { onConflict: "user_id" });
+        if (saveError) throw new Error("Could not change your audio selection. Your previous track is still selected. Try again.");
+        if (currentGeneration !== generation.current) return;
+        await cacheTrack({ file, name: row.original_name, cloudPath: row.file_path, synced: true, library });
+        setStatus("synced");
+      }
+    } catch (err) {
+      if (currentGeneration === generation.current) {
+        setError(err instanceof Error ? err.message : "Could not switch tracks. Try again.");
+        if (!isGuest) setStatus("offline");
+      }
+    } finally {
+      if (currentGeneration === generation.current) { busy.current = false; setSaving(false); }
+    }
+  }
+
   const storageLabel = isGuest
-    ? (track ? "Saved in this browser on this device." : "Audio files up to 50 MB. Saved on this device.")
-    : status === "synced" ? (track ? "Synced to your account. Available on PC and mobile." : "Default music synced to your account. Audio files up to 50 MB.")
+    ? "Playlist saved in this browser on this device. Up to 50 MB per file."
+    : status === "synced" ? "Playlist synced to your account. Available on PC and mobile. Up to 50 MB per file."
     : status === "offline" ? "Account sync unavailable. Using audio saved on this device; reconnect to sync."
     : status === "syncing" ? "Syncing audio to your account…" : "Loading your account audio…";
-  return { url, sourceKey, name: track?.name || "", loading: loading || Boolean(track && !url), saving, error, status, storageLabel, upload: change, remove: () => change(null) };
+  return { url, sourceKey, tracks, selectedId: track?.cloudPath || track?.id || "default", name: track?.name || "",
+    loading: loading || Boolean(track && !url), saving, error, status, storageLabel, upload: change, select, remove: () => select("default") };
 }

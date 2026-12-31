@@ -3713,6 +3713,23 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                 </label>
 
                 <div className="pomodoro-custom-audio">
+                  <div className="pomodoro-playlist" role="group" aria-label="Music playlist">
+                    <span className="pomodoro-playlist-title">Playlist</span>
+                    <ul>
+                      {[{ id: "default", name: "Default music" }, ...customAudio.tracks].map(track => (
+                        <li key={track.id}>
+                          <button type="button" className="pomodoro-track"
+                            aria-pressed={customAudio.selectedId === track.id}
+                            disabled={customAudio.loading || customAudio.saving}
+                            onClick={() => customAudio.select(track.id)}>
+                            <Music2 size={13} aria-hidden="true" />
+                            <span>{track.name}</span>
+                            {customAudio.selectedId === track.id && <Check size={14} aria-hidden="true" />}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                   <input
                     ref={customAudioInputRef}
                     type="file"
@@ -3730,12 +3747,8 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                       disabled={customAudio.loading || customAudio.saving}
                       onClick={() => customAudioInputRef.current?.click()}>
                       <Upload size={13} aria-hidden="true" />
-                      {customAudio.saving ? "Saving audio…" : customAudio.name ? "Replace audio" : "Add your own audio"}
+                      {customAudio.saving ? "Saving audio…" : "Add your own audio"}
                     </button>
-                    {customAudio.name && <button type="button" className="pomodoro-audio-upload"
-                      disabled={customAudio.loading || customAudio.saving} onClick={customAudio.remove}>
-                      Use default music
-                    </button>}
                   </div>
                   {customAudio.name && <span className="pomodoro-audio-filename" title={customAudio.name}>{customAudio.name}</span>}
                   <p className="pomodoro-audio-storage" role="status">{customAudio.storageLabel}</p>
