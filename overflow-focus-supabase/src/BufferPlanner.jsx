@@ -795,6 +795,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   const pomodoroAudioGainRef = useRef(null);
   const pomodoroAudioSourceRef = useRef(null);
   const audioStartTokenRef = useRef(0);
+  const pomodoroFadeRef = useRef(null);
   const pomodoroFinishedFromTickRef = useRef(false);
   const pomodoroRunningRef = useRef(pomodoroRunning);
   const pomodoroMusicEnabledRef = useRef(pomodoroMusicEnabled);
@@ -1314,6 +1315,15 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   }, [pomodoroRunning, pomodoroSeconds]);
 
   useEffect(() => {
+    if (!pomodoroRunning) return;
+    if (pomodoroSeconds > 3) {
+      cancelPomodoroFade();
+    } else if (pomodoroSeconds > 0) {
+      fadePomodoroMusic(pomodoroSeconds * 1000);
+    }
+  }, [pomodoroRunning, pomodoroSeconds]);
+
+  useEffect(() => {
     if (!loaded) return;
 
     if (!focus) {
@@ -1622,20 +1632,50 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   function applyPomodoroVolume(nextVolume) {
     const safeVolume = clampPomodoroVolume(nextVolume);
     pomodoroVolumeRef.current = safeVolume;
-
-    if (pomodoroAudioRef.current) {
-      pomodoroAudioRef.current.volume = safeVolume;
-    }
-
-    if (pomodoroAudioGainRef.current) {
-      pomodoroAudioGainRef.current.gain.value = safeVolume;
-    }
+    applyPomodoroOutputLevel();
 
     try {
       localStorage.setItem(`pomodoro-volume-${user.id}`, String(safeVolume));
     } catch (err) {
       // localStorage unavailable, volume just won't persist for this session
     }
+  }
+
+  function applyPomodoroOutputLevel() {
+    const fade = pomodoroFadeRef.current;
+    const remaining = fade ? Math.max(0, fade.endsAt - performance.now()) : 0;
+    const level = fade ? remaining / fade.duration : 1;
+    const volume = pomodoroVolumeRef.current;
+    const gain = pomodoroAudioGainRef.current;
+    if (pomodoroAudioRef.current) {
+      pomodoroAudioRef.current.volume = volume * (gain ? 1 : level);
+    }
+    if (gain) {
+      const now = pomodoroAudioContextRef.current.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(volume * level, now);
+      if (remaining > 0) gain.gain.linearRampToValueAtTime(0, now + remaining / 1000);
+    }
+  }
+
+  function cancelPomodoroFade() {
+    if (!pomodoroFadeRef.current) return;
+    window.clearInterval(pomodoroFadeRef.current.timer);
+    pomodoroFadeRef.current = null;
+    applyPomodoroOutputLevel();
+  }
+
+  function fadePomodoroMusic(duration) {
+    if (pomodoroFadeRef.current) return;
+    const fade = { duration, endsAt: performance.now() + duration, timer: null };
+    pomodoroFadeRef.current = fade;
+    applyPomodoroOutputLevel();
+    fade.timer = window.setInterval(() => {
+      // Web Audio ramps smoothly even in a background tab. Native playback
+      // needs small volume steps when Web Audio is unavailable.
+      if (!pomodoroAudioGainRef.current) applyPomodoroOutputLevel();
+      if (performance.now() >= fade.endsAt) window.clearInterval(fade.timer);
+    }, 50);
   }
 
   function changePomodoroVolume(event) {
@@ -1673,6 +1713,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
           gain.connect(context.destination);
           pomodoroAudioSourceRef.current = source;
           pomodoroAudioGainRef.current = gain;
+          applyPomodoroOutputLevel();
         } catch { /* Continue using native audio when Web Audio is unavailable. */ }
       };
       connect();
@@ -1717,13 +1758,13 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     audioStartTokenRef.current += 1;
 
     const audio = pomodoroAudioRef.current;
-    if (!audio) return;
-
     try {
-      audio.pause();
+      audio?.pause();
     } catch (err) {
       // Audio may already be paused; nothing useful to recover here.
     }
+    // Restore the user's volume only after pausing, ready for the next session.
+    cancelPomodoroFade();
   }
 
   async function startPomodoroMusic(fromInteraction = false) {
@@ -3683,6 +3724,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                         Use the timer and music only if they help. You can finish tasks without either.
                         If you use the timer, the 5 minute break unlocks when it reaches 0 or when
                         you mark The One Thing done.
+                        Music gently fades out during the last 3 seconds of each timer.
                       </span>
                       <button
                         type="button"
