@@ -1,16 +1,17 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { List, Plus, Quote, Shuffle, Trash2 } from "lucide-react";
 import { useQuoteNotes, QUOTE_ROTATION_MINUTES } from "./useQuoteNotes.js";
 import QuoteNotesList from "./QuoteNotesList.jsx";
 
 const formatTimer = seconds => String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
 
-export default function QuoteNotesStrip({ user, busy = false }) {
+export default function QuoteNotesStrip({ user, busy = false, resetToken = 0 }) {
   const quotes = useQuoteNotes(user.id, Boolean(user.isGuest));
   const quoteNotes = quotes.notes, quoteRotationMinutes = quotes.rotationMinutes, currentQuoteNote = quotes.current;
   const [quoteDraft, setQuoteDraft] = useState("");
   const [quotePanelOpen, setQuotePanelOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
+  useEffect(() => { setQuotePanelOpen(false); setListOpen(false); }, [resetToken]);
   const listId = useId();
   const showNextQuoteNote = () => quotes.next();
   async function addQuoteNote(event) { event.preventDefault(); if (await quotes.add(quoteDraft)) setQuoteDraft(""); }
@@ -84,7 +85,7 @@ export default function QuoteNotesStrip({ user, busy = false }) {
             )}
           </div>
         )}
-        <QuoteNotesList id={listId} hidden={!listOpen} notes={quoteNotes} currentId={currentQuoteNote?.id}
+        <QuoteNotesList id={listId} hidden={!listOpen} resetToken={resetToken} notes={quoteNotes} currentId={currentQuoteNote?.id}
           loading={quotes.loading} disabled={busy || quotes.loading || quotes.saving} onUpdate={quotes.update} onRemove={quotes.remove} />
       </section>
   );

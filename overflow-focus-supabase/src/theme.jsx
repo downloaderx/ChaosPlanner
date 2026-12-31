@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useMobilePopoverPosition } from "./useMobilePopoverPosition.js";
 import {
   Check,
   ChevronDown,
@@ -68,9 +69,11 @@ export function useTheme() {
   return [theme, setTheme];
 }
 
-export function ThemeSwitcher({ theme, onChange }) {
+export function ThemeSwitcher({ theme, onChange, resetToken = 0 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [resetToken]);
   const menuRef = useRef(null);
+  const popoverTop = useMobilePopoverPosition(open, menuRef, ".theme-menu-trigger");
   const activeTheme = THEMES.find((item) => item.id === theme) || THEMES[0];
   const ActiveIcon = activeTheme.Icon;
 
@@ -124,7 +127,7 @@ export function ThemeSwitcher({ theme, onChange }) {
       </button>
 
       {open && (
-        <div className="theme-menu-popover" role="group" aria-label="Choose app theme">
+        <div className="theme-menu-popover" role="group" aria-label="Choose app theme" style={popoverTop === null ? undefined : { "--mobile-popover-top": `${popoverTop}px` }}>
           {THEMES.map((t) => {
             const Icon = t.Icon;
 

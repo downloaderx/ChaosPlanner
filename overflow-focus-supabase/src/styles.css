@@ -7647,11 +7647,11 @@ button.project-chip.editable:focus-visible {
   .period-focus-panel,
   .period-focus-info-popover {
     position: fixed;
-    top: max(12px, env(safe-area-inset-top));
+    top: var(--mobile-popover-top, max(12px, env(safe-area-inset-top)));
     left: max(12px, env(safe-area-inset-left));
     right: auto;
     width: min(360px, calc(100vw - 24px));
-    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - var(--mobile-popover-top, 12px) - 12px);
     overflow: auto;
   }
 }
@@ -9129,7 +9129,8 @@ button.project-chip.editable:focus-visible {
   .theme-menu-popover,
   .planner-header .theme-menu-popover {
     position: fixed !important;
-    top: max(12px, env(safe-area-inset-top)) !important;
+    top: var(--mobile-popover-top, max(12px, env(safe-area-inset-top))) !important;
+    max-height: min(430px, calc(100dvh - var(--mobile-popover-top, 12px) - 12px)) !important;
     right: auto !important;
     bottom: auto !important;
     left: max(12px, env(safe-area-inset-left)) !important;

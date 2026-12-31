@@ -5,9 +5,10 @@ import { useGoalCounts, useGoalHistory } from "./useGoalHistory";
 import GoalCalendar from "./GoalCalendar";
 import "./weekly-goal.css";
 
-export default function WeeklyGoalChart({ user, items, goal, loaded }) {
+export default function WeeklyGoalChart({ user, items, goal, loaded, resetToken = 0 }) {
   const [now,setNow]=useState(()=>new Date());
   const [calendarOpen,setCalendarOpen]=useState(false);
+  useEffect(()=>{setCalendarOpen(false);},[resetToken]);
   const closeCalendar=useCallback(()=>setCalendarOpen(false),[]);
   const history=useGoalHistory(user,goal,loaded);
   const today=dayKey(now,history.timezone);

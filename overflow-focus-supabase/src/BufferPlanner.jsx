@@ -36,6 +36,7 @@ import TaskSearch from "./TaskSearch.jsx";
 import { dayKey, deviceTimezone } from "./goalProgress";
 import { useCustomAudio } from "./useCustomAudio.js";
 import QuoteNotesStrip from "./QuoteNotesStrip.jsx";
+import { useMobilePopoverPosition } from "./useMobilePopoverPosition.js";
 import "./project-view.css";
 
 const ROTATIONS = [-2, 1.5, -1, 2, -1.5, 1, -2.5, 0.5];
@@ -636,6 +637,7 @@ function getInitialPomodoroState(userId) {
 
 export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest }) {
   const [taskSearchQuery, setTaskSearchQuery] = useState("");
+  const [uiResetToken, setUiResetToken] = useState(0);
   const [plannerView, setPlannerView] = useState(() => {
     try {
       const requested = new URLSearchParams(window.location.search).get("view");
@@ -669,6 +671,27 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     setTaskSearchQuery("");
+    setAccountOpen(false);
+    setUnstuckOpen(false);
+    setPomodoroHelpOpen(false);
+    setArchiveOpen(false);
+    setTrashOpen(false);
+    setOpenProjectStat(null);
+    setSelectedProject(null);
+    setSelectedItemImage(null);
+    setPeriodFocusOpen(false);
+    setPeriodFocusInfoOpen(false);
+    setAppInfoOpen(false);
+    setGoalInfoOpen(false);
+    setProjectInfoOpen(false);
+    setEditingItemId(null);
+    setEditingProjectId(null);
+    if (guestSyncPromptVisible) {
+      setGuestSyncPromptVisible(false);
+      setGuestSyncPromptHandled(true);
+    }
+    // Close child disclosures without remounting their data or playback state.
+    setUiResetToken(token => token + 1);
     switchPlannerView("columns");
     window.scrollTo({ top: 0, behavior: "auto" });
   }
@@ -760,6 +783,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   const [goalCelebrationDismissed, setGoalCelebrationDismissed] = useState(false);
   const inputRef = useRef(null);
   const periodFocusRef = useRef(null);
+  const periodFocusPopoverTop = useMobilePopoverPosition(periodFocusOpen || periodFocusInfoOpen, periodFocusRef, ".period-focus-trigger");
   const trashDialogRef = useRef(null);
   const undoTimerRef = useRef(null);
   const pomodoroAudioRef = useRef(null);
@@ -1216,7 +1240,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
-      if (previousFocus?.isConnected) previousFocus.focus();
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, [trashOpen]);
 
@@ -2835,7 +2859,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
           </div>
         )}
       </div>
-      <div ref={periodFocusRef} className="period-focus">
+      <div ref={periodFocusRef} className="period-focus" style={periodFocusPopoverTop === null ? undefined : { "--mobile-popover-top": `${periodFocusPopoverTop}px` }}>
       <button
         type="button"
         className={`period-focus-trigger${periodFocus.text ? " active" : ""}`}
@@ -2973,7 +2997,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   <p>An anti-chaos planner for noisy minds.</p>
   <div className="header-controls">
     <a className="mobile-theme-logo brand-mark planner-home-logo" href="?view=columns" onClick={openColumns} title="Open Columns" aria-label="Open Columns" />
-    <ThemeSwitcher theme={theme} onChange={onThemeChange} />
+    <ThemeSwitcher theme={theme} onChange={onThemeChange} resetToken={uiResetToken} />
   </div>
 </div>
             </div>
@@ -3035,7 +3059,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
         </div>
       )}
 
-      <QuoteNotesStrip user={user} busy={busy} />
+      <QuoteNotesStrip user={user} busy={busy} resetToken={uiResetToken} />
 
       {selectedProject && selectedProjectItems && (
         <div className="project-modal-backdrop" role="presentation" onClick={closeProjectModal}>
@@ -3861,7 +3885,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
             </div>
 
             <Suspense fallback={<p className="muted">Loading goal history…</p>}>
-              <WeeklyGoalChart key={`goal-history-${user.id}`} user={user} items={log} goal={dailyGoal} loaded={loaded && settingsLoaded} />
+              <WeeklyGoalChart key={`goal-history-${user.id}`} user={user} items={log} goal={dailyGoal} loaded={loaded && settingsLoaded} resetToken={uiResetToken} />
             </Suspense>
 
             <div className="project-stats" aria-label="Project tag summary">

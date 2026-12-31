@@ -27,7 +27,7 @@ export default function GoalCalendar({user,items,history,timezone,today,ready,on
       else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
     }
     document.addEventListener("keydown",keydown,true);
-    return()=>{document.body.style.overflow=overflow;document.removeEventListener("keydown",keydown,true);if(previous?.isConnected)previous.focus();};
+    return()=>{document.body.style.overflow=overflow;document.removeEventListener("keydown",keydown,true);if(previous?.isConnected)previous.focus({preventScroll:true});};
   },[onClose]);
   const offset=(calendarDate(first).getUTCDay()+6)%7;
   const cells=Array.from({length:Math.ceil((offset+lastDay)/7)*7},(_,index)=>{

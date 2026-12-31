@@ -3,12 +3,19 @@ import { Check, Pencil, Trash2, X } from "lucide-react";
 
 const clean = value => value.trim().replace(/\s+/g, " ");
 
-function QuoteNotesList({ id, hidden, notes, currentId, loading, disabled, onUpdate, onRemove }) {
+function QuoteNotesList({ id, hidden, resetToken = 0, notes, currentId, loading, disabled, onUpdate, onRemove }) {
   const [editing, setEditing] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const rootRef = useRef(null), previousEditor = useRef(null);
+  const preservedDraft = useRef(null);
   const missingEditor = editing && !notes.some(note => note.id === editing.id);
   const visibleNotes = missingEditor ? [...notes, { id: editing.id, text: editing.original }] : notes;
+
+  useEffect(() => {
+    if (editing) preservedDraft.current = editing;
+    setEditing(null);
+    setPendingDelete(null);
+  }, [resetToken]);
 
   useEffect(() => {
     if (!editing && previousEditor.current && !hidden) {
@@ -20,7 +27,10 @@ function QuoteNotesList({ id, hidden, notes, currentId, loading, disabled, onUpd
 
   async function save(event) {
     event.preventDefault();
-    if (editing && await onUpdate(editing.id, editing.draft, editing.original)) setEditing(null);
+    if (editing && await onUpdate(editing.id, editing.draft, editing.original)) {
+      preservedDraft.current = null;
+      setEditing(null);
+    }
   }
   async function confirmDelete() {
     if (pendingDelete && await onRemove(pendingDelete.id, pendingDelete.text)) setPendingDelete(null);
@@ -48,13 +58,13 @@ function QuoteNotesList({ id, hidden, notes, currentId, loading, disabled, onUpd
                     {(removed || changed) && <p className="quote-library-notice">{removed ? "This quote was deleted on another device. Your draft is still here." : "This quote changed on another device. Your draft is still here."}</p>}
                     <div className="quote-library-actions">
                       <button type="submit" disabled={disabled || removed || !clean(editing.draft) || clean(editing.draft) === editing.original} aria-label="Save quote changes"><Check size={14} />Save</button>
-                      <button type="button" onClick={() => setEditing(null)} disabled={disabled} aria-label="Cancel quote edit"><X size={14} />Cancel</button>
+                      <button type="button" onClick={() => { preservedDraft.current = null; setEditing(null); }} disabled={disabled} aria-label="Cancel quote edit"><X size={14} />Cancel</button>
                     </div>
                   </form>
                 ) : <>
                   <div className="quote-library-copy"><p>{note.text}</p>{currentId === note.id && <span className="quote-library-current">Showing now</span>}</div>
                   <div className="quote-library-actions">
-                    <button type="button" data-quote-edit onClick={() => { setEditing({ id: note.id, original: note.text, draft: note.text }); setPendingDelete(null); }} disabled={disabled || Boolean(editing)} aria-label="Edit quote"><Pencil size={14} />Edit</button>
+                    <button type="button" data-quote-edit onClick={() => { setEditing(preservedDraft.current?.id === note.id ? preservedDraft.current : { id: note.id, original: note.text, draft: note.text }); setPendingDelete(null); }} disabled={disabled || Boolean(editing)} aria-label="Edit quote"><Pencil size={14} />Edit</button>
                     <button type="button" onClick={() => setPendingDelete({ id: note.id, text: note.text })} disabled={disabled || Boolean(editing) || isDeleting} aria-label="Delete quote"><Trash2 size={14} />Delete</button>
                   </div>
                 </>}
