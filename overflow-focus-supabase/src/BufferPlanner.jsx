@@ -37,6 +37,7 @@ import { useCustomAudio } from "./useCustomAudio.js";
 import QuoteNotesStrip from "./QuoteNotesStrip.jsx";
 import SpotifyPlaylists from "./SpotifyPlaylists.jsx";
 import AudioLibrary from "./AudioLibrary.jsx";
+import ProjectTagPicker from "./ProjectTagPicker.jsx";
 import { useMobilePopoverPosition } from "./useMobilePopoverPosition.js";
 import "./project-view.css";
 
@@ -2182,16 +2183,18 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   function renderProjectTagControl(item, extraClassName = "") {
     if (editingProjectId === item.id) {
       return (
-        <span className={`project-chip-editor ${extraClassName}`.trim()}>
+        <span className={`project-chip-editor mobile-project-editor ${extraClassName}`.trim()}>
           <Hash size={11} aria-hidden="true" />
-          <input
+          <ProjectTagPicker
             value={editingProjectValue}
-            onChange={(event) => setEditingProjectValue(event.target.value)}
+            onChange={setEditingProjectValue}
             onKeyDown={(event) => {
               if (event.key === "Enter") saveProjectEdit(item);
               if (event.key === "Escape") cancelProjectEdit();
             }}
-            list="project-tag-options"
+            options={projectOptions}
+            label="Edit project tag"
+            resetToken={uiResetToken}
             placeholder="project"
             autoFocus
             disabled={busy}
@@ -3281,7 +3284,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
         onFocus={promote} onLater={moveToSetAside} onBringBack={bringBack} onComplete={completeItem} />
       {plannerView === "projects" && (
         <ProjectView
-          key={user.id} user={user} hidden={Boolean(taskSearchQuery.trim())} items={allVisibleItems} loaded={loaded} busy={busy} focus={focus}
+          key={user.id} user={user} resetToken={uiResetToken} hidden={Boolean(taskSearchQuery.trim())} items={allVisibleItems} loaded={loaded} busy={busy} focus={focus}
           onPrepareImage={resizeItemImage}
           renderCopy={renderEditableItemCopy} renderTag={renderProjectTagControl} renderEdit={renderItemEditButton}
           onAdd={addLiveThought} onFocus={promote} onLater={moveToSetAside}
@@ -3307,22 +3310,17 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
               placeholder="drop it here before it slips away..."
               disabled={busy}
             />
-            <label className="project-tag-field">
+            <div className="project-tag-field">
               <Hash size={13} aria-hidden="true" />
-              <span className="sr-only">Project tag</span>
-              <input
+              <ProjectTagPicker
                 value={draftProject}
-                onChange={(event) => setDraftProject(event.target.value)}
-                list="project-tag-options"
+                onChange={setDraftProject}
+                options={projectOptions}
+                resetToken={uiResetToken}
                 placeholder="project tag"
                 disabled={busy}
               />
-            </label>
-            <datalist id="project-tag-options">
-              {projectOptions.map((project) => (
-                <option key={project} value={project} />
-              ))}
-            </datalist>
+            </div>
             <label className="item-image-picker">
               <ImageIcon size={15} aria-hidden="true" />
               <span>image</span>
@@ -3461,17 +3459,19 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                 )}
 
                 <div className="unstuck-controls">
-                  <label className="unstuck-project-field">
+                  <div className="unstuck-project-field">
                     <Hash size={12} aria-hidden="true" />
-                    <span className="sr-only">Project to softly break down</span>
-                    <input
+                    <ProjectTagPicker
                       value={unstuckProject}
-                      onChange={(event) => setUnstuckProject(event.target.value)}
-                      list="project-tag-options"
+                      onChange={setUnstuckProject}
+                      options={projectOptions}
+                      label="Project to softly break down"
+                      emptyLabel="Automatic project"
+                      resetToken={uiResetToken}
                       placeholder="optional project"
                       disabled={busy}
                     />
-                  </label>
+                  </div>
                   <button type="button" className="unstuck-generate" onClick={generateUnstuckSuggestions} disabled={busy}>
                     <Lightbulb size={13} />
                     suggest
@@ -3491,19 +3491,18 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                           disabled={busy}
                         />
                         <div className="unstuck-suggestion-meta">
-                          <label className="unstuck-mini-project">
+                          <div className="unstuck-mini-project">
                             <Hash size={11} aria-hidden="true" />
-                            <span className="sr-only">Suggestion project tag</span>
-                            <input
+                            <ProjectTagPicker
                               value={suggestion.projectTag}
-                              onChange={(event) =>
-                                updateUnstuckSuggestion(suggestion.id, { projectTag: event.target.value })
-                              }
-                              list="project-tag-options"
+                              onChange={value => updateUnstuckSuggestion(suggestion.id, { projectTag: value })}
+                              options={projectOptions}
+                              label="Suggestion project tag"
+                              resetToken={uiResetToken}
                               placeholder="tag"
                               disabled={busy}
                             />
-                          </label>
+                          </div>
                           <span>{suggestion.hint}</span>
                         </div>
                         <div className="unstuck-actions">

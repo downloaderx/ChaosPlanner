@@ -2,12 +2,13 @@ import { useState } from "react";
 import { ArrowLeft, ArrowRight, Check, CircleDot, Clock, FolderOpen, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
 import ProjectProfile from "./ProjectProfile.jsx";
 import { useProjectProfiles } from "./useProjectProfiles";
+import ProjectTagPicker from "./ProjectTagPicker.jsx";
 
 const STATUSES = [
   ["focus", "Right now", Play], ["thoughts", "Live", CircleDot], ["setaside", "Later", Clock], ["log", "Done", Check],
 ];
 
-export default function ProjectView({ user, hidden = false, items, loaded, busy, focus, renderCopy, renderTag, renderEdit, onAdd, onFocus, onLater, onBringBack, onFinish, onComplete, onRemove, onPrepareImage }) {
+export default function ProjectView({ user, resetToken, hidden = false, items, loaded, busy, focus, renderCopy, renderTag, renderEdit, onAdd, onFocus, onLater, onBringBack, onFinish, onComplete, onRemove, onPrepareImage }) {
   const { profiles, status, saving, saveProfile } = useProjectProfiles(user);
   const [selected, setSelected] = useState(null);
   const [draft, setDraft] = useState("");
@@ -49,8 +50,7 @@ export default function ProjectView({ user, hidden = false, items, loaded, busy,
           onAdd(text, tag, "", () => { setDraft(""); setSelected(tag); });
         }}>
           <input required maxLength={220} value={draft} onChange={event => setDraft(event.target.value)} placeholder="New task" aria-label="New project task" disabled={busy} />
-          <input maxLength={40} value={draftProject || (selected === null ? activeTag : "")} onChange={event => { if (selected === null) setSelected(activeTag); setDraftProject(event.target.value); }} list="project-view-tags" placeholder="Project tag" aria-label="Project tag for new task" disabled={busy} />
-          <datalist id="project-view-tags">{tags.filter(Boolean).map(tag => <option key={tag} value={tag} />)}</datalist>
+          <ProjectTagPicker value={draftProject || (selected === null ? activeTag : "")} onChange={value => { if (selected === null) setSelected(activeTag); setDraftProject(value); }} options={tags.filter(Boolean)} placeholder="Project tag" label="Project tag for new task" disabled={busy} resetToken={resetToken} />
           <button type="submit" disabled={busy || !draft.trim()} title="Add task" aria-label="Add task"><Plus size={18} /></button>
         </form>
         {!loaded ? <p role="status">Loading projects...</p> : projectItems.length === 0 ? <p className="project-view-empty">No tasks yet.</p> : STATUSES.map(([status, label, StatusIcon]) => {

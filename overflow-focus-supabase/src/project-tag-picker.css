@@ -1,0 +1,19 @@
+.project-tag-picker { display: inline-flex; flex-direction: column; flex: 1; min-width: 0; gap: 6px; vertical-align: middle; }
+.project-tag-picker > input { box-sizing: border-box; width: 100%; min-width: 0; }
+.project-tag-picker > .project-tag-select { width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; border: 0; border-radius: 6px; padding: 6px 2px; background: transparent; color: var(--text); font: inherit; font-size: 16px; appearance: auto; }
+.project-tag-select option { background: var(--surface); color: var(--text); }
+.project-tag-picker > .project-tag-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.project-tag-new-row { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; padding-bottom: 4px; }
+.project-tag-picker .project-tag-new-row input { flex: 1; width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+.project-tag-picker .project-tag-confirm { display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; min-height: 44px; height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.project-tag-picker .project-tag-confirm:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.project-tag-picker select:disabled, .project-tag-picker input:disabled, .project-tag-picker button:disabled { opacity: .6; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .project-tag-field > svg, .unstuck-project-field > svg, .unstuck-mini-project > svg { display: none; }
+  .project-tag-field .project-tag-picker > .project-tag-select:focus-visible { outline: 0; }
+  .project-add-task .project-tag-picker > .project-tag-select { border: 1px solid var(--border); border-radius: 4px; background: var(--surface); padding: 6px; }
+  .project-chip-editor.mobile-project-editor { width: 100%; box-sizing: border-box; margin-left: 0; flex-wrap: wrap; gap: 6px; }
+  .project-chip-editor.mobile-project-editor > svg { display: none; }
+  .project-chip-editor.mobile-project-editor > .project-tag-picker { flex: 1 1 100%; width: 100%; }
+  .project-chip-editor.mobile-project-editor > button { width: 44px; height: 44px; }
+}
