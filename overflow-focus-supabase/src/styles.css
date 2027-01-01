@@ -4051,6 +4051,32 @@ button.project-chip.editable:focus-visible {
 .pomodoro-audio-filename { display: block; margin-top: 7px; color: var(--focus-text); font-size: 11px; overflow-wrap: anywhere; }
 .pomodoro-audio-storage { margin: 6px 0 0; color: var(--focus-soft); font-size: 10px; line-height: 1.4; }
 
+.spotify-playlists { margin-top: 12px; min-width: 0; color: var(--focus-text); }
+.spotify-playlists summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 40px; padding: 7px 9px; border: 1px solid var(--focus-border); border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.spotify-playlists summary::after { content: "+"; margin-left: auto; }
+.spotify-playlists summary::-webkit-details-marker { display: none; }
+.spotify-playlists[open] summary::after { content: "−"; }
+.spotify-playlists summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.spotify-playlists-body { padding: 8px 0 0; }
+.spotify-playlists-note { margin: 7px 0; color: var(--focus-soft); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.spotify-playlists-form { display: grid; gap: 8px; margin: 12px 0; }
+.spotify-playlists-form label { display: grid; gap: 4px; min-width: 0; font-size: 11px; }
+.spotify-playlists-form input { width: 100%; min-width: 0; box-sizing: border-box; padding: 9px; border: 1px solid var(--focus-border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.spotify-playlists-form input:focus-visible { outline: 2px solid var(--focus-text); outline-offset: 2px; }
+.spotify-playlists-form button { justify-self: start; }
+.spotify-playlists-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.spotify-playlists-list li { padding: 8px 0; border-top: 1px solid var(--focus-border); }
+.spotify-playlist-row { display: flex; align-items: center; gap: 6px; }
+.spotify-playlist-row a { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; min-height: 40px; color: var(--focus-text); font-size: 12px; text-decoration: none; }
+.spotify-playlist-row a > span:first-child { overflow-wrap: anywhere; }
+.spotify-playlist-row a svg { flex-shrink: 0; }
+.spotify-playlist-row a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.spotify-open-label { flex-basis: 100%; color: var(--focus-soft); font-size: 10px; text-decoration: underline; }
+.spotify-playlist-row > button { flex-shrink: 0; }
+.spotify-playlist-confirm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 11px; line-height: 1.5; }
+.spotify-playlist-confirm > span { flex-basis: 100%; }
+@media (max-width: 640px) { .spotify-playlists-form input { font-size: 16px; } }
+
 @container (max-width: 360px) {
   .pomodoro-row {
     grid-template-columns: auto auto minmax(0, 1fr) minmax(48px, auto);

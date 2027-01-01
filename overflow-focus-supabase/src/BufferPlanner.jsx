@@ -36,6 +36,7 @@ import TaskSearch from "./TaskSearch.jsx";
 import { dayKey, deviceTimezone } from "./goalProgress";
 import { useCustomAudio } from "./useCustomAudio.js";
 import QuoteNotesStrip from "./QuoteNotesStrip.jsx";
+import SpotifyPlaylists from "./SpotifyPlaylists.jsx";
 import { useMobilePopoverPosition } from "./useMobilePopoverPosition.js";
 import "./project-view.css";
 
@@ -1893,6 +1894,13 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
       return;
     }
 
+    stopPomodoroMusic();
+  }
+
+  function openSpotifyPlaylist() {
+    pomodoroMusicEnabledRef.current = false;
+    setPomodoroMusicEnabled(false);
+    setPomodoroReloadNotice(false);
     stopPomodoroMusic();
   }
 
@@ -3796,6 +3804,9 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                   <p className="pomodoro-audio-storage" role="status">{customAudio.storageLabel}</p>
                   {customAudio.error && <p className="pomodoro-audio-notice" role="alert">{customAudio.error}</p>}
                 </div>
+
+                <SpotifyPlaylists userId={user.id} isGuest={Boolean(user.isGuest)}
+                  resetToken={uiResetToken} onOpen={openSpotifyPlaylist} />
 
                 {pomodoroAudioNotice && <p className="pomodoro-audio-notice" role="status">{pomodoroAudioNotice}</p>}
 
