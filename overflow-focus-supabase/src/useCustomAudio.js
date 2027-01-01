@@ -12,7 +12,7 @@ async function readLibrary(userId) {
     const timer = setTimeout(() => controller.abort(), 12000);
     try {
       const { data, error, count } = await supabase.from("user_audio_tracks")
-        .select("file_path,original_name,file_size,mime_type,created_at", { count: "exact" })
+        .select("file_path,original_name,file_size,mime_type,created_at,album_id,album_name,track_number", { count: "exact" })
         .eq("user_id", userId).order("created_at", { ascending: false }).order("file_path")
         .range(offset, offset + 499).abortSignal(controller.signal);
       if (error) throw error;
@@ -33,7 +33,8 @@ function sameLibrary(previous, next) {
   return previous.length === next.length && previous.every((item, index) => {
     const other = next[index];
     return item.id === other.id && item.name === other.name && item.file === other.file
-      && item.file_size === other.file_size && item.mime_type === other.mime_type && item.created_at === other.created_at;
+      && item.file_size === other.file_size && item.mime_type === other.mime_type && item.created_at === other.created_at
+      && item.album_id === other.album_id && item.album_name === other.album_name && item.track_number === other.track_number;
   });
 }
 
@@ -111,6 +112,7 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
   const [sourceKey, setSourceKey] = useState("default");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [importProgress, setImportProgress] = useState(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState(isGuest ? "local" : "loading");
   const generation = useRef(0);
@@ -193,7 +195,7 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
     busy.current = false;
     syncing.current = null;
     cache.current = null;
-    setTrack(null); setTracks([]); setLoading(true); setSaving(false); setError("");
+    setTrack(null); setTracks([]); setLoading(true); setSaving(false); setImportProgress(null); setError("");
     setStatus(isGuest ? "local" : "loading");
 
     async function syncRemote() {
@@ -330,11 +332,89 @@ export function useCustomAudio(userId, isGuest = userId === "guest") {
     }
   }
 
+  async function uploadAlbum(entries, albumName, albumId) {
+    if (busy.current || loading) return null;
+    const name = String(albumName || "").trim();
+    if (!name || name.length > 120 || !entries.length || !/^[a-f0-9-]{36}$/i.test(albumId)) {
+      setError("Choose audio files and an album name of up to 120 characters."); return null;
+    }
+    const currentGeneration = generation.current;
+    const active = () => currentGeneration === generation.current;
+    busy.current = true; setSaving(true); setError("");
+    const failed = [], added = [];
+    let accountWriteFailed = false;
+    try {
+      await syncing.current;
+      if (!active()) return null;
+      for (let index = 0; index < entries.length; index += 1) {
+        const entry = entries[index], file = entry.file;
+        let accountWriteStarted = false;
+        setImportProgress({ completed: index, total: entries.length, name: file.name });
+        try {
+          await validateAudio(file);
+          if (!active()) return null;
+          const meta = { album_id: albumId, album_name: name, track_number: entry.number };
+          let saved;
+          if (isGuest) {
+            saved = { id: `local:${entry.id}`, name: file.name, file, ...meta };
+            const library = [saved, ...localLibrary(cache.current).filter(item => item.id !== saved.id)];
+            const next = { ...(cache.current || { file: null, name: "" }), library };
+            await audioStore(userId, "put", next);
+            if (!active()) return null;
+            await cacheTrack(next, false);
+          } else {
+            accountWriteStarted = true;
+            const extension = file.name.split(".").pop().toLowerCase();
+            const path = `${userId}/${entry.id}.${/^[a-z0-9]{1,8}$/.test(extension) ? extension : "audio"}`;
+            const row = { user_id: userId, file_path: path, original_name: file.name.slice(0, 255),
+              file_size: file.size, mime_type: file.type.slice(0, 120), ...meta };
+            // Stable per-file paths make a retry safe even when the previous
+            // upload or metadata write succeeded but its response was lost.
+            const { error: uploadError } = await supabase.storage.from(AUDIO_BUCKET).upload(path, file, {
+              upsert: false, contentType: file.type || "application/octet-stream", cacheControl: "3600",
+            });
+            if (uploadError && Number(uploadError.statusCode) !== 409) throw new Error("Upload failed. Check your connection and retry this file.");
+            if (!active()) return null;
+            const { error: metadataError } = await supabase.from("user_audio_tracks").upsert(row,
+              { onConflict: "file_path", ignoreDuplicates: true });
+            if (metadataError) throw new Error("Could not save this track to the album. Retry this file.");
+            if (!active()) return null;
+            saved = { ...row, id: path, name: row.original_name, created_at: new Date().toISOString() };
+          }
+          added.push(saved);
+        } catch (err) {
+          if (!active()) return null;
+          if (accountWriteStarted) accountWriteFailed = true;
+          failed.push({ ...entry, message: err instanceof Error ? err.message : "Could not add this file. Try again." });
+        }
+      }
+      if (!active()) return null;
+      if (!isGuest && added.length) {
+        const ids = new Set(added.map(item => item.id));
+        await cacheTrack({ ...(cache.current || { file: null, name: "", synced: true }),
+          library: [...added, ...localLibrary(cache.current).filter(item => !ids.has(item.id))] });
+      }
+      if (!active()) return null;
+      if (!isGuest) setStatus(accountWriteFailed ? "offline" : "synced");
+      return { added: added.length, failed };
+    } finally {
+      if (active()) { busy.current = false; setSaving(false); setImportProgress(null); }
+    }
+  }
+
+  const selectedId = track?.cloudPath || track?.id || "default";
+  const selected = tracks.find(item => item.id === selectedId);
+  const album = selected?.album_id ? tracks.filter(item => item.album_id === selected.album_id)
+    .sort((a, b) => a.track_number - b.track_number || a.name.localeCompare(b.name, undefined, { numeric: true })) : [];
+  const albumIndex = album.findIndex(item => item.id === selectedId);
+  const nextId = album.length > 1 && albumIndex >= 0 ? album[(albumIndex + 1) % album.length].id : null;
+
   const storageLabel = isGuest
     ? "Playlist saved in this browser on this device. Up to 50 MB per file."
     : status === "synced" ? "Playlist synced to your account. Available on PC and mobile. Up to 50 MB per file."
     : status === "offline" ? "Account sync unavailable. Using audio saved on this device; reconnect to sync."
     : status === "syncing" ? "Syncing audio to your account…" : "Loading your account audio…";
-  return { url, sourceKey, tracks, selectedId: track?.cloudPath || track?.id || "default", name: track?.name || "",
-    loading: loading || Boolean(track && !url), saving, error, status, storageLabel, upload: change, select, remove: () => select("default") };
+  return { url, sourceKey, tracks, selectedId, nextId, name: track?.name || "",
+    loading: loading || Boolean(track && !url), saving, error, status, storageLabel, importProgress,
+    upload: change, uploadAlbum, select, remove: () => select("default") };
 }

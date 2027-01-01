@@ -4051,6 +4051,27 @@ button.project-chip.editable:focus-visible {
 .pomodoro-audio-filename { display: block; margin-top: 7px; color: var(--focus-text); font-size: 11px; overflow-wrap: anywhere; }
 .pomodoro-audio-storage { margin: 6px 0 0; color: var(--focus-soft); font-size: 10px; line-height: 1.4; }
 
+.pomodoro-playlist.has-albums > ul { max-height: 260px; scrollbar-width: thin; scrollbar-gutter: stable; }
+.audio-album summary { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 7px 9px; border: 1px solid var(--focus-border); border-radius: 8px; font-size: 12px; cursor: pointer; }
+.audio-album summary::-webkit-details-marker { display: none; }
+.audio-album summary > span { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.audio-album summary > svg { flex-shrink: 0; }
+.audio-album summary small { flex-shrink: 0; color: var(--focus-soft); font-size: 10px; }
+.audio-album summary::after { content: "+"; }
+.audio-album[open] summary::after { content: "−"; }
+.audio-album summary:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.audio-album ol { margin: 6px 0; padding: 0; list-style: none; }
+.audio-album-import { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--focus-border); }
+.audio-album-import form { display: grid; gap: 8px; }
+.audio-album-import label { display: grid; gap: 4px; font-size: 11px; }
+.audio-album-import input:not([type="file"]) { min-width: 0; width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid var(--focus-border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.audio-album-import input:focus-visible { outline: 2px solid var(--focus-text); outline-offset: 2px; }
+.audio-album-import button[type="submit"] { justify-self: start; }
+.audio-album-note { margin: 7px 0; color: var(--focus-soft); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.audio-album-preview { margin: 0; padding: 0 0 0 20px; max-height: 160px; overflow-y: auto; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.audio-album-error { display: block; color: var(--focus-text); }
+@media (max-width: 640px) { .audio-album-import input:not([type="file"]) { font-size: 16px; } }
+
 .spotify-playlists { margin-top: 12px; min-width: 0; color: var(--focus-text); }
 .spotify-playlists summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 40px; padding: 7px 9px; border: 1px solid var(--focus-border); border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .spotify-playlists summary::after { content: "+"; margin-left: auto; }

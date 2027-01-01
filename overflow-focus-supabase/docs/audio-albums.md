@@ -1,0 +1,9 @@
+# Audio album imports
+
+Choose **Add album** below the player, then **Choose folder** or **Choose multiple files**. The folder name is suggested as the album name and can be changed before saving. Audio files are naturally sorted by relative filename (01, 02, 10); non-audio files such as cover art are skipped. The user explicitly chooses the folder/files through the browser picker. Each file retains the existing 50 MiB limit and playback validation. Uploads run sequentially with progress.
+
+Each group is represented by optional `album_id`, `album_name` and `track_number` metadata on `user_audio_tracks`. Existing standalone tracks and the selected audio remain unchanged. Album metadata and privately stored audio sync through the existing account library. Guests keep albums with their audio in device IndexedDB; cloud playback downloads only the selected track. Apply `database/add-audio-albums.sql` after the playlist setup. Existing owner RLS and Storage protections remain in effect.
+
+An import does not interrupt or replace the current track. Successful files remain saved if other files fail. The form retains only failed entries for retry and reuses their original IDs, cloud paths, album ID and sequence numbers, so retrying does not duplicate successful tracks. Once some files are saved, the album name is locked for that retry. The upload form must remain in this browser session for retry; its file handles are not restored after page reload.
+
+Open the named album to choose a track, then start the existing player. Multi-track albums advance in filename order and repeat within the album while the timer is running. Standalone/default tracks retain their existing repeat behavior. The timer, mute, refresh restoration and final three-second fade still apply. If a folder import is busy when an album track ends, the queue resumes after that import finishes.

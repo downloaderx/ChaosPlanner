@@ -26,7 +26,6 @@ import {
   Target,
   Image as ImageIcon,
   Columns3,
-  Upload,
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import { loadAccountItems } from "./loadAccountItems";
@@ -37,6 +36,7 @@ import { dayKey, deviceTimezone } from "./goalProgress";
 import { useCustomAudio } from "./useCustomAudio.js";
 import QuoteNotesStrip from "./QuoteNotesStrip.jsx";
 import SpotifyPlaylists from "./SpotifyPlaylists.jsx";
+import AudioLibrary from "./AudioLibrary.jsx";
 import { useMobilePopoverPosition } from "./useMobilePopoverPosition.js";
 import "./project-view.css";
 
@@ -735,7 +735,6 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   const [pomodoroAutoplayBlocked, setPomodoroAutoplayBlocked] = useState(false);
   const [pomodoroAudioNotice, setPomodoroAudioNotice] = useState("");
   const customAudio = useCustomAudio(user.id, Boolean(user.isGuest));
-  const customAudioInputRef = useRef(null);
   const [pomodoroVolume, setPomodoroVolume] = useState(() => readStoredPomodoroVolume(user.id));
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
@@ -796,10 +795,16 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
   const pomodoroAudioGainRef = useRef(null);
   const pomodoroAudioSourceRef = useRef(null);
   const audioStartTokenRef = useRef(0);
+  const albumAdvanceRef = useRef(() => {});
   const pomodoroFadeRef = useRef(null);
   const pomodoroFinishedFromTickRef = useRef(false);
   const pomodoroRunningRef = useRef(pomodoroRunning);
   const pomodoroMusicEnabledRef = useRef(pomodoroMusicEnabled);
+  albumAdvanceRef.current = () => {
+    if (pomodoroRunningRef.current && pomodoroMusicEnabledRef.current && customAudio.nextId) {
+      customAudio.select(customAudio.nextId);
+    }
+  };
   const pomodoroVolumeRef = useRef(pomodoroVolume);
   const isGuest = Boolean(user.isGuest);
   const accountNotice = accountError || accountMessage;
@@ -1350,6 +1355,17 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     stopPomodoroMusic();
   }, [loaded, focus?.id, pomodoroMusicEnabled, pomodoroRunning, customAudio.url, customAudio.loading]);
 
+  useEffect(() => {
+    const audio = pomodoroAudioRef.current;
+    if (!audio) return;
+    audio.loop = !customAudio.nextId;
+    // An album may finish a track while a folder import is busy. Resume its
+    // queue after that import without skipping a newly selected source.
+    if (!customAudio.saving && audio.ended && audioSourceKeyRef.current === customAudio.selectedId) {
+      albumAdvanceRef.current();
+    }
+  }, [customAudio.nextId, customAudio.saving, customAudio.selectedId]);
+
   persistAudioRef.current = () => {
     if (customAudio.loading) return;
     const pending = audioRestoreRef.current;
@@ -1776,12 +1792,14 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
     if (!pomodoroAudioRef.current) {
       const audio = new Audio();
       audio.loop = true;
+      audio.addEventListener("ended", () => albumAdvanceRef.current());
       audio.volume = pomodoroVolumeRef.current;
       audio.preload = "auto";
       pomodoroAudioRef.current = audio;
     }
 
     const audio = pomodoroAudioRef.current;
+    audio.loop = !customAudio.nextId;
     const source = new URL(customAudio.url || POMODORO_AUDIO_SRC, window.location.href).href;
     if (audio.src !== source) {
       audio.pause();
@@ -3762,48 +3780,7 @@ export default function BufferPlanner({ user, theme, onThemeChange, onExitGuest 
                   <strong>{Math.round(pomodoroVolume * 100)}%</strong>
                 </label>
 
-                <div className="pomodoro-custom-audio">
-                  <div className="pomodoro-playlist" role="group" aria-label="Music playlist">
-                    <span className="pomodoro-playlist-title">Playlist</span>
-                    <ul>
-                      {[{ id: "default", name: "Default music" }, ...customAudio.tracks].map(track => (
-                        <li key={track.id}>
-                          <button type="button" className="pomodoro-track"
-                            aria-pressed={customAudio.selectedId === track.id}
-                            disabled={customAudio.loading || customAudio.saving}
-                            onClick={() => customAudio.select(track.id)}>
-                            <Music2 size={13} aria-hidden="true" />
-                            <span>{track.name}</span>
-                            {customAudio.selectedId === track.id && <Check size={14} aria-hidden="true" />}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <input
-                    ref={customAudioInputRef}
-                    type="file"
-                    accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.webm,.opus"
-                    aria-label="Upload your own audio"
-                    hidden
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      event.target.value = "";
-                      if (file) customAudio.upload(file);
-                    }}
-                  />
-                  <div className="pomodoro-audio-actions">
-                    <button type="button" className="pomodoro-audio-upload"
-                      disabled={customAudio.loading || customAudio.saving}
-                      onClick={() => customAudioInputRef.current?.click()}>
-                      <Upload size={13} aria-hidden="true" />
-                      {customAudio.saving ? "Saving audio…" : "Add your own audio"}
-                    </button>
-                  </div>
-                  {customAudio.name && <span className="pomodoro-audio-filename" title={customAudio.name}>{customAudio.name}</span>}
-                  <p className="pomodoro-audio-storage" role="status">{customAudio.storageLabel}</p>
-                  {customAudio.error && <p className="pomodoro-audio-notice" role="alert">{customAudio.error}</p>}
-                </div>
+                <AudioLibrary audio={customAudio} resetToken={uiResetToken} />
 
                 <SpotifyPlaylists userId={user.id} isGuest={Boolean(user.isGuest)}
                   resetToken={uiResetToken} onOpen={openSpotifyPlaylist} />
